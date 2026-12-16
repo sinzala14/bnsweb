@@ -185,13 +185,13 @@ svg.ico-lg { width: 24px; height: 24px; }
   justify-content: center;
 }
 
-/* ---------- Native-Feel Compact Hero + Search ---------- */
+/* ---------- Native-Feel Compact Hero + Collapsible Search ---------- */
 .hero {
   background: linear-gradient(165deg, var(--blue-dark) 0%, var(--blue-mid) 62%, #1B4B8A 100%);
   color: var(--white);
-  padding: 14px 0 24px;
-  border-bottom-left-radius: 26px;
-  border-bottom-right-radius: 26px;
+  padding: 12px 0 16px;
+  border-bottom-left-radius: 24px;
+  border-bottom-right-radius: 24px;
   box-shadow: 0 10px 28px rgba(11, 37, 69, 0.14);
 }
 
@@ -199,33 +199,79 @@ svg.ico-lg { width: 24px; height: 24px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 8px;
+}
+
+.hero-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .route-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: rgba(249, 115, 22, 0.18);
   border: 1px solid rgba(249, 115, 22, 0.35);
   color: #FED7AA;
-  padding: 5px 11px;
+  padding: 5px 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .fee-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #BFDBFE;
-  background: rgba(255, 255, 255, 0.08);
-  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.09);
+  padding: 5px 9px;
   border-radius: 999px;
+  white-space: nowrap;
+}
+
+.search-toggle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s var(--ease), transform 0.14s var(--ease), border-color 0.18s var(--ease);
+}
+
+.search-toggle-btn:active { transform: scale(0.92); }
+
+.search-toggle-btn.active {
+  background: var(--orange);
+  border-color: var(--orange);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.35);
+}
+
+.search-drop {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  margin-top: 0;
+  transition: max-height 0.28s var(--ease), opacity 0.22s var(--ease), margin-top 0.22s var(--ease);
+}
+
+.search-drop.open {
+  max-height: 70px;
+  opacity: 1;
+  margin-top: 12px;
+  overflow: visible;
 }
 
 .search-bar {
