@@ -14,6 +14,7 @@
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/../backend/includes/mailer.php';
+require_once __DIR__ . '/../backend/includes/integrations.php';
 admin_require_login(true); // Both admin and agent on duty allowed
 
 $pdo = admin_db();
@@ -110,6 +111,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )->execute([$orderId, $_SESSION['admin_id'], $note]);
 
                 $pdo->commit();
+
+                // Notify the restaurant app immediately via Firebase Cloud Messaging
+                $pushStmt = $pdo->prepare(
+                    "SELECT r.firebase_device_token AS rest_token, u.firebase_device_token AS owner_token,
+                            o.total_amount, cust.full_name AS customer_name
+                     FROM orders o
+                     JOIN restaurants r ON r.id = o.restaurant_id
+                     JOIN users u ON u.id = r.owner_user_id
+                     JOIN users cust ON cust.id = o.traveler_id
+                     WHERE o.id = ?"
+                );
+                $pushStmt->execute([$orderId]);
+                $pInfo = $pushStmt->fetch();
+                $deviceToken = $pInfo['rest_token'] ?: ($pInfo['owner_token'] ?? '');
+                if ($deviceToken !== '') {
+                    $refShort = strtoupper(substr($orderId, 0, 8));
+                    firebase_send_push(
+                        $deviceToken,
+                        'New Approved Order #' . $refShort,
+                        ($pInfo['customer_name'] ?? 'Traveler') . ' — K' . number_format((float) ($pInfo['total_amount'] ?? 0), 2),
+                        ['order_id' => $orderId, 'type' => 'new_order']
+                    );
+                }
+
                 $flashSuccess = 'Order #' . strtoupper(substr($orderId, 0, 8)) . ' APPROVED and sent straight to the restaurant!';
             } else {
                 $pdo->prepare(

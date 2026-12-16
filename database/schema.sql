@@ -65,6 +65,8 @@ CREATE TABLE restaurants (
     rejection_reason TEXT,
     station_location SMALLINT NOT NULL DEFAULT 0 CHECK (station_location IN (0, 1)),  -- retained restaurant metadata; orders all use K30 delivery fee
     logo_url        TEXT,
+    login_code      VARCHAR(16) UNIQUE,
+    firebase_device_token TEXT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

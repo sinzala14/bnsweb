@@ -1,61 +1,157 @@
 <?php
 /**
- * Third-party integration stubs. Each function is a clearly marked
- * placeholder — replace the body with the real SDK/HTTP call.
+ * Third-party integrations: Google Maps stub + real Firebase Cloud Messaging
+ * (FCM HTTP v1 API) push notifications using the Firebase Admin SDK service
+ * account JSON (pure PHP OpenSSL + cURL, zero Composer dependencies).
  */
 require_once __DIR__ . '/../config/config.php';
 
 // ================== GOOGLE MAPS ==================
-
-/**
- * GOOGLE MAPS PLACEHOLDER
- * Call the Distance Matrix API to get driving duration between the traveler's
- * current position and the selected stop, to sanity-check/auto-suggest an ETA.
- *
- * Real implementation:
- *   $url = "https://maps.googleapis.com/maps/api/distancematrix/json?" . http_build_query([
- *       'origins' => "$fromLat,$fromLng",
- *       'destinations' => "$toLat,$toLng",
- *       'key' => GOOGLE_MAPS_API_KEY,
- *   ]);
- *   $resp = json_decode(file_get_contents($url), true);
- *   return $resp['rows'][0]['elements'][0]['duration']['value']; // seconds
- */
 function google_maps_eta_seconds(float $fromLat, float $fromLng, float $toLat, float $toLng): int {
-    // TODO: replace with real Google Distance Matrix API call
     return 0;
 }
 
-/**
- * GOOGLE MAPS PLACEHOLDER
- * Reverse-geocode traveler coordinates into a human-readable location,
- * used when the traveler opts to auto-detect their location instead of
- * typing it in manually.
- */
 function google_maps_reverse_geocode(float $lat, float $lng): string {
-    // TODO: replace with real Google Geocoding API call
     return '';
 }
 
-// ================== FIREBASE ==================
+// ================== FIREBASE CLOUD MESSAGING (HTTP v1) ==================
 
-/**
- * FIREBASE PLACEHOLDER
- * Send a push notification via Firebase Cloud Messaging (FCM HTTP v1 API)
- * to a traveler or vendor device token, e.g. order status changes.
- *
- * Real implementation uses an OAuth2 access token minted from the service
- * account JSON at FIREBASE_SERVICE_ACCOUNT_JSON, then POSTs to:
- *   https://fcm.googleapis.com/v1/projects/{FIREBASE_PROJECT_ID}/messages:send
- */
-function firebase_send_push(string $deviceToken, string $title, string $body, array $data = []): bool {
-    // TODO: replace with real FCM HTTP v1 call
-    error_log("[FIREBASE STUB] push to {$deviceToken}: {$title} - {$body}");
-    return true;
+function _fcm_base64url(string $data): string {
+    return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
 }
 
-// ================== PAYMENTS ==================
-// Payment handling has moved to backend/modules/payment/ — see
-// PaymentGateway::forMethod() and PaymentProviderInterface. This keeps
-// direct provider integrations (MTN MoMo, Airtel Money, bank APIs)
-// swappable behind one interface instead of hard-coded here.
+function _fcm_resolve_service_account(): ?array {
+    $configured = defined('FIREBASE_SERVICE_ACCOUNT_JSON') ? FIREBASE_SERVICE_ACCOUNT_JSON : (getenv('FIREBASE_SERVICE_ACCOUNT_JSON') ?: '');
+    $candidates = [];
+    if ($configured && $configured !== '/path/to/firebase-service-account.json') {
+        $candidates[] = $configured;
+    }
+    // Also check project-local FIREBASE KEYS folder (gitignored)
+    $keyDir = realpath(__DIR__ . '/../../FIREBASE KEYS');
+    if ($keyDir && is_dir($keyDir)) {
+        foreach (glob($keyDir . '/*firebase-adminsdk*.json') ?: [] as $f) {
+            $candidates[] = $f;
+        }
+    }
+
+    foreach ($candidates as $path) {
+        if ($path && is_file($path)) {
+            $json = json_decode((string) file_get_contents($path), true);
+            if (is_array($json) && !empty($json['client_email']) && !empty($json['private_key']) && !empty($json['project_id'])) {
+                return $json;
+            }
+        }
+    }
+    return null;
+}
+
+function _fcm_get_access_token(array $sa): ?string {
+    $now = time();
+    $header  = _fcm_base64url(json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
+    $payload = _fcm_base64url(json_encode([
+        'iss'   => $sa['client_email'],
+        'scope' => 'https://www.googleapis.com/auth/firebase.messaging',
+        'aud'   => $sa['token_uri'] ?? 'https://oauth2.googleapis.com/token',
+        'iat'   => $now,
+        'exp'   => $now + 3600,
+    ]));
+
+    $signingInput = "{$header}.{$payload}";
+    $signature = '';
+    $ok = openssl_sign($signingInput, $signature, $sa['private_key'], OPENSSL_ALGO_SHA256);
+    if (!$ok) {
+        error_log('[FCM] openssl_sign failed');
+        return null;
+    }
+
+    $jwt = $signingInput . '.' . _fcm_base64url($signature);
+
+    $ch = curl_init($sa['token_uri'] ?? 'https://oauth2.googleapis.com/token');
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 12,
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
+        CURLOPT_POSTFIELDS     => http_build_query([
+            'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            'assertion'  => $jwt,
+        ]),
+    ]);
+    $resp = curl_exec($ch);
+    $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($http < 200 || $http >= 300) {
+        error_log('[FCM] OAuth token error HTTP ' . $http . ': ' . $resp);
+        return null;
+    }
+    $decoded = json_decode((string) $resp, true);
+    return $decoded['access_token'] ?? null;
+}
+
+/**
+ * Sends a push notification via FCM HTTP v1 API to a device token.
+ */
+function firebase_send_push(string $deviceToken, string $title, string $body, array $data = []): bool {
+    if (trim($deviceToken) === '') {
+        return false;
+    }
+    $sa = _fcm_resolve_service_account();
+    if (!$sa) {
+        error_log("[FCM] Service account JSON not found — skipped push to {$deviceToken}");
+        return false;
+    }
+
+    $accessToken = _fcm_get_access_token($sa);
+    if (!$accessToken) {
+        return false;
+    }
+
+    $stringData = [];
+    foreach ($data as $k => $v) {
+        $stringData[(string) $k] = (string) $v;
+    }
+
+    $message = [
+        'message' => [
+            'token'        => $deviceToken,
+            'notification' => [
+                'title' => $title,
+                'body'  => $body,
+            ],
+            'android' => [
+                'priority'     => 'HIGH',
+                'notification' => [
+                    'sound'      => 'default',
+                    'channel_id' => 'busnstay_orders',
+                ],
+            ],
+        ],
+    ];
+    if ($stringData) {
+        $message['message']['data'] = $stringData;
+    }
+
+    $url = 'https://fcm.googleapis.com/v1/projects/' . rawurlencode($sa['project_id']) . '/messages:send';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 12,
+        CURLOPT_HTTPHEADER     => [
+            'Authorization: Bearer ' . $accessToken,
+            'Content-Type: application/json',
+        ],
+        CURLOPT_POSTFIELDS     => json_encode($message),
+    ]);
+    $resp = curl_exec($ch);
+    $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($http >= 200 && $http < 300) {
+        return true;
+    }
+    error_log('[FCM] Send failed HTTP ' . $http . ': ' . $resp);
+    return false;
+}
