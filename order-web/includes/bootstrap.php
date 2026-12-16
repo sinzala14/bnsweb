@@ -45,7 +45,7 @@ function menu_image_url(?string $rawUrl): ?string {
     }
     $base = basename($rawUrl);
     if ($base !== '' && preg_match('/^[a-f0-9]{16,32}\.(jpg|jpeg|png|webp|gif|jfif)$/i', $base)) {
-        return '/image.php?file=' . rawurlencode($base);
+        return 'image.php?file=' . rawurlencode($base);
     }
     return null;
 }

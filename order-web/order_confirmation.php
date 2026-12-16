@@ -1,13 +1,13 @@
 <?php
 /**
- * busNstay Ordering Web — Mobile-First Order Confirmation.
+ * busNstay Ordering Web â€” Mobile-First Order Confirmation.
  * Approval code is strictly hidden from customers.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
 $orderId = trim($_GET['order_id'] ?? '');
 if ($orderId === '' || !preg_match('/^[0-9a-f-]{36}$/i', $orderId)) {
-    header('Location: /index.php');
+    header('Location: index.php');
     exit;
 }
 
@@ -52,22 +52,22 @@ $isApproved = ($order['status'] !== 'placed' && $order['payment_status'] === 'he
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay — Order <?= h($orderRef) ?></title>
-  <link rel="icon" type="image/jpeg" href="/assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <title>busNstay â€” Order <?= h($orderRef) ?></title>
+  <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
+  <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a href="/index.php" class="brand-stack">
+      <a href="index.php" class="brand-stack">
         <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Order Placed</span>
       </a>
       <div class="nav-actions">
-        <a href="/index.php" class="icon-btn">
+        <a href="index.php" class="icon-btn">
           <svg class="ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
         </a>
-        <a href="/track.php?order_id=<?= h($order['id']) ?>" class="cart-pill">
+        <a href="track.php?order_id=<?= h($order['id']) ?>" class="cart-pill">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           <span>Track</span>
         </a>
@@ -106,7 +106,7 @@ $isApproved = ($order['status'] !== 'placed' && $order['payment_status'] === 'he
           <svg class="ico" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20l1.2-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
           Send on WhatsApp (<?= h(WHATSAPP_ORDER_NUMBER) ?>)
         </a>
-        <a href="/track.php?order_id=<?= h($order['id']) ?>" class="btn btn-blue" style="width:100%;">
+        <a href="track.php?order_id=<?= h($order['id']) ?>" class="btn btn-blue" style="width:100%;">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           Track Order
         </a>

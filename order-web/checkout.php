@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Mobile-First Checkout.
+ * busNstay Ordering Web â€” Mobile-First Checkout.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
@@ -144,8 +144,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             }
 
             $histNote = $checkoutType === 'whatsapp'
-                ? 'Web order placed via WhatsApp — awaiting admin payment verification'
-                : 'Web order placed via Mobile Money — awaiting admin payment verification';
+                ? 'Web order placed via WhatsApp â€” awaiting admin payment verification'
+                : 'Web order placed via Mobile Money â€” awaiting admin payment verification';
 
             $pdo->prepare(
                 "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -167,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             $pdo->commit();
             cart_clear();
 
-            header('Location: /order_confirmation.php?order_id=' . rawurlencode($orderId));
+            header('Location: order_confirmation.php?order_id=' . rawurlencode($orderId));
             exit;
         } catch (Exception $e) {
             $pdo->rollBack();
@@ -181,23 +181,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay — Checkout</title>
-  <link rel="icon" type="image/jpeg" href="/assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <title>busNstay â€” Checkout</title>
+  <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
+  <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a href="/index.php" class="brand-stack">
+      <a href="index.php" class="brand-stack">
         <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Checkout</span>
       </a>
       <div class="nav-actions">
-        <a href="/index.php" class="icon-btn">
+        <a href="index.php" class="icon-btn">
           <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
           <span>Menu</span>
         </a>
-        <a href="/track.php" class="icon-btn" title="Track">
+        <a href="track.php" class="icon-btn" title="Track">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         </a>
       </div>
@@ -209,7 +209,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       <div class="card" style="text-align:center;margin-top:24px;padding:38px 18px;">
         <svg class="ico ico-lg" style="color:var(--orange);margin-bottom:8px;" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg>
         <h3 style="margin-bottom:14px;">Cart is empty</h3>
-        <a href="/index.php" class="btn">Browse Food</a>
+        <a href="index.php" class="btn">Browse Food</a>
       </div>
     <?php else: ?>
       <div class="checkout-grid">
@@ -383,7 +383,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     }
 
     async function updateQty(menuItemId, newQty) {
-      await fetch('/api/cart.php', {
+      await fetch('api/cart.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'update', menu_item_id: menuItemId, qty: newQty })

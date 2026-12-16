@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Mobile-First Storefront.
+ * busNstay Ordering Web â€” Mobile-First Storefront.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
@@ -75,23 +75,23 @@ $cart = cart_summary();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay — Orders</title>
-  <link rel="icon" type="image/jpeg" href="/assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <title>busNstay â€” Orders</title>
+  <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
+  <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a href="/index.php" class="brand-stack">
+      <a href="index.php" class="brand-stack">
         <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Orders</span>
       </a>
       <div class="nav-actions">
-        <a href="/track.php" class="icon-btn" title="Track Order">
+        <a href="track.php" class="icon-btn" title="Track Order">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           <span>Track</span>
         </a>
-        <a href="/checkout.php" class="cart-pill" id="topCartBtn" title="Cart">
+        <a href="checkout.php" class="cart-pill" id="topCartBtn" title="Cart">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg>
           <span class="cart-badge" id="topCartCount"><?= (int) $cart['count'] ?></span>
         </a>
@@ -111,7 +111,7 @@ $cart = cart_summary();
           K<?= number_format(FeeCalculator::DELIVERY_FEE, 0) ?> delivery
         </span>
       </div>
-      <form class="search-bar" method="get" action="/index.php">
+      <form class="search-bar" method="get" action="index.php">
         <?php if ($stopFilter): ?><input type="hidden" name="stop_id" value="<?= h($stopFilter) ?>"><?php endif; ?>
         <?php if ($categoryFilter): ?><input type="hidden" name="category" value="<?= h($categoryFilter) ?>"><?php endif; ?>
         <div class="search-wrap">
@@ -128,7 +128,7 @@ $cart = cart_summary();
   <main class="container">
     <div class="chips-section">
       <div class="chip-scroll">
-        <a href="/index.php<?= $categoryFilter ? '?category=' . h($categoryFilter) : '' ?>" class="chip <?= $stopFilter === '' ? 'active' : '' ?>">
+        <a href="index.php<?= $categoryFilter ? '?category=' . h($categoryFilter) : '' ?>" class="chip <?= $stopFilter === '' ? 'active' : '' ?>">
           <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
           All Stops
         </a>
@@ -140,7 +140,7 @@ $cart = cart_summary();
                 'q' => $search,
             ]));
           ?>
-          <a href="/index.php?<?= h($qs) ?>" class="chip <?= $stopFilter === $s['id'] ? 'active' : '' ?>"><?= h($s['name']) ?></a>
+          <a href="index.php?<?= h($qs) ?>" class="chip <?= $stopFilter === $s['id'] ? 'active' : '' ?>"><?= h($s['name']) ?></a>
         <?php endforeach; ?>
       </div>
 
@@ -158,7 +158,7 @@ $cart = cart_summary();
                 'q' => $search,
             ]));
         ?>
-          <a href="/index.php<?= $qs ? '?' . h($qs) : '' ?>" class="chip <?= $categoryFilter === $catVal ? 'active-orange' : '' ?>"><?= h($catLabel) ?></a>
+          <a href="index.php<?= $qs ? '?' . h($qs) : '' ?>" class="chip <?= $categoryFilter === $catVal ? 'active-orange' : '' ?>"><?= h($catLabel) ?></a>
         <?php endforeach; ?>
       </div>
     </div>
@@ -256,7 +256,7 @@ $cart = cart_summary();
     <?php if ($shownRestaurants === 0): ?>
       <div class="card" style="text-align:center;padding:36px 16px;">
         <h3 style="margin-bottom:10px;">No meals found</h3>
-        <a href="/index.php" class="btn">Reset Filters</a>
+        <a href="index.php" class="btn">Reset Filters</a>
       </div>
     <?php endif; ?>
   </main>
@@ -276,7 +276,7 @@ $cart = cart_summary();
         <button type="button" class="icon-btn" onclick="clearCart()" aria-label="Clear cart" title="Clear">
           <svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
         </button>
-        <a href="/checkout.php" class="btn">
+        <a href="checkout.php" class="btn">
           <span>Checkout</span>
           <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
@@ -309,7 +309,7 @@ $cart = cart_summary();
     }
 
     async function addToCart(menuItemId, itemName, forceSwitch = false) {
-      const res = await fetch('/api/cart.php', {
+      const res = await fetch('api/cart.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'add', menu_item_id: menuItemId, qty: 1, force_switch: forceSwitch })
@@ -330,7 +330,7 @@ $cart = cart_summary();
     }
 
     async function clearCart() {
-      const res = await fetch('/api/cart.php', {
+      const res = await fetch('api/cart.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'clear' })
