@@ -4,75 +4,104 @@ require_once __DIR__ . '/includes/auth.php';
 admin_require_login();
 $pdo = admin_db();
 
-// Shared uploads folder at the project root â€” also served by the API
-// backend at /uploads/... (see backend/index.php) so both the traveler
-// app and the web demo can load these images.
 $uploadsDir = realpath(__DIR__ . '/..') . '/uploads/menu';
 if (!is_dir($uploadsDir)) mkdir($uploadsDir, 0755, true);
+
+function handle_menu_photo_upload(string $fieldName, string $uploadsDir, ?string &$errorOut): ?string {
+    $errorOut = null;
+    if (empty($_FILES[$fieldName]['name'])) {
+        return null;
+    }
+    if ($_FILES[$fieldName]['error'] !== UPLOAD_ERR_OK) {
+        $errorOut = 'Photo upload failed (code ' . $_FILES[$fieldName]['error'] . ').';
+        return null;
+    }
+    $ext = strtolower(pathinfo($_FILES[$fieldName]['name'], PATHINFO_EXTENSION));
+    if (in_array($ext, ['heic', 'heif'], true)) {
+        $errorOut = 'HEIC photos are not supported — please upload JPG, PNG, WEBP, or GIF.';
+        return null;
+    }
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'jfif'], true)) {
+        $errorOut = 'Unsupported file type (.' . htmlspecialchars($ext) . '). Use JPG, PNG, WEBP, or GIF.';
+        return null;
+    }
+    $filename = bin2hex(random_bytes(8)) . '.' . $ext;
+    if (move_uploaded_file($_FILES[$fieldName]['tmp_name'], "$uploadsDir/$filename")) {
+        return '/uploads/menu/' . $filename;
+    }
+    $errorOut = 'Photo upload failed unexpectedly.';
+    return null;
+}
 
 $message = '';
 $messageIsError = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (($_POST['form'] ?? '') === 'new_item') {
-        // Price is set once here at creation and is intentionally NOT
-        // editable afterwards â€” there is no "update price" action anywhere
-        // in this admin portal by design.
-        $imageUrl = null;
+    $form = $_POST['form'] ?? '';
+    if ($form === 'new_item') {
         $imageError = null;
-        if (!empty($_FILES['image']['name'])) {
-            if ($_FILES['image']['error'] !== UPLOAD_ERR_OK) {
-                $imageError = 'Photo upload failed (upload error code ' . $_FILES['image']['error'] . ') â€” item was still added without a photo.';
-            } else {
-                $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
-                // jfif covers photos saved by Windows; heic/heif are iPhone's
-                // default format and can't be safely converted here, so we
-                // reject those with a clear message instead of failing silently.
-                if (in_array($ext, ['heic', 'heif'])) {
-                    $imageError = 'iPhone photos in HEIC format aren\'t supported yet â€” in your phone\'s camera settings, switch to "Most Compatible" (JPG) format, or edit the photo and re-save/export it as JPG before uploading. Item was still added without a photo.';
-                } elseif (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'jfif'])) {
-                    $imageError = 'That file type (.' . htmlspecialchars($ext) . ') isn\'t supported â€” use JPG, PNG, WEBP, or GIF. Item was still added without a photo.';
-                } else {
-                    $filename = bin2hex(random_bytes(8)) . '.' . $ext;
-                    if (move_uploaded_file($_FILES['image']['tmp_name'], "$uploadsDir/$filename")) {
-                        $imageUrl = '/uploads/menu/' . $filename;
-                    } else {
-                        $imageError = 'Photo upload failed unexpectedly â€” item was still added without a photo.';
-                    }
-                }
-            }
-        }
+        $imageUrl = handle_menu_photo_upload('image', $uploadsDir, $imageError);
 
         $pdo->prepare(
-            'INSERT INTO menu_items (restaurant_id, name, description, price, category, is_featured, image_url)
-             VALUES (?, ?, ?, ?, ?, ?, ?)'
+            "INSERT INTO menu_items (restaurant_id, name, description, price, category, is_featured, is_available, approval_status, image_url)
+             VALUES (?, ?, ?, ?, ?, ?, true, 'approved', ?)"
         )->execute([
-            $_POST['restaurant_id'], $_POST['name'], $_POST['description'] ?: null, $_POST['price'],
-            in_array($_POST['category'] ?? '', ['food', 'drink']) ? $_POST['category'] : 'food',
+            $_POST['restaurant_id'],
+            trim($_POST['name']),
+            trim($_POST['description'] ?? '') ?: null,
+            (float) $_POST['price'],
+            in_array($_POST['category'] ?? '', ['food', 'drink'], true) ? $_POST['category'] : 'food',
             isset($_POST['is_featured']) ? 't' : 'f',
             $imageUrl,
         ]);
         if ($imageError) {
-            $message = $imageError;
+            $message = 'Menu item added, but photo warning: ' . $imageError;
             $messageIsError = true;
         } else {
-            $message = 'Menu item added.';
+            $message = 'Menu item added and live on the ordering web.';
         }
-    } elseif (($_POST['form'] ?? '') === 'toggle_item') {
+    } elseif ($form === 'update_item') {
+        $imageError = null;
+        $newImageUrl = handle_menu_photo_upload('image', $uploadsDir, $imageError);
+        if ($newImageUrl !== null) {
+            $pdo->prepare(
+                'UPDATE menu_items SET name = ?, description = ?, price = ?, category = ?, image_url = ? WHERE id = ?'
+            )->execute([
+                trim($_POST['name']),
+                trim($_POST['description'] ?? '') ?: null,
+                (float) $_POST['price'],
+                in_array($_POST['category'] ?? '', ['food', 'drink'], true) ? $_POST['category'] : 'food',
+                $newImageUrl,
+                $_POST['item_id'],
+            ]);
+        } else {
+            $pdo->prepare(
+                'UPDATE menu_items SET name = ?, description = ?, price = ?, category = ? WHERE id = ?'
+            )->execute([
+                trim($_POST['name']),
+                trim($_POST['description'] ?? '') ?: null,
+                (float) $_POST['price'],
+                in_array($_POST['category'] ?? '', ['food', 'drink'], true) ? $_POST['category'] : 'food',
+                $_POST['item_id'],
+            ]);
+        }
+        $message = $imageError ? ('Item updated (photo skipped: ' . $imageError . ')') : 'Menu item updated.';
+        $messageIsError = (bool) $imageError;
+    } elseif ($form === 'toggle_item') {
         $pdo->prepare('UPDATE menu_items SET is_available = NOT is_available WHERE id = ?')
             ->execute([$_POST['item_id']]);
         $message = 'Item availability updated.';
-    } elseif (($_POST['form'] ?? '') === 'toggle_featured') {
+    } elseif ($form === 'toggle_featured') {
         $pdo->prepare('UPDATE menu_items SET is_featured = NOT is_featured WHERE id = ?')
             ->execute([$_POST['item_id']]);
         $message = 'Featured status updated.';
-    } elseif (($_POST['form'] ?? '') === 'delete_item') {
+    } elseif ($form === 'delete_item') {
         $pdo->prepare('DELETE FROM menu_items WHERE id = ?')->execute([$_POST['item_id']]);
         $message = 'Item deleted.';
     }
 }
 
 $restaurants = $pdo->query('SELECT id, name FROM restaurants ORDER BY name')->fetchAll();
-$selectedRestaurantId = $_GET['restaurant_id'] ?? ($restaurants[0]['id'] ?? null);
+$selectedRestaurantId = $_GET['restaurant_id'] ?? $_POST['restaurant_id'] ?? ($restaurants[0]['id'] ?? null);
 
 $items = [];
 if ($selectedRestaurantId) {
@@ -81,17 +110,17 @@ if ($selectedRestaurantId) {
     $items = $stmt->fetchAll();
 }
 
-$pageTitle = 'Menu Items â€” BusNstay Admin';
+$pageTitle = 'Menu Items — BusNstay Admin';
 $active = 'menu_items';
 include __DIR__ . '/includes/layout_top.php';
 ?>
 <div class="page-header"><h1>Menu Items</h1></div>
-<p class="subtle" style="margin-bottom:20px;">Add dishes and drinks to a restaurant's menu, with a photo travelers see in the app. Prices are set once here and can't be edited afterwards â€” add a new item instead if a price changes.</p>
+<p class="subtle" style="margin-bottom:20px;">Add, edit, feature, hide, or delete menu items for any restaurant. Items added here publish immediately to the ordering web.</p>
 
 <?php if ($message): ?><div class="card" style="border-color:<?= $messageIsError ? '#E8590C' : 'var(--yellow)' ?>;<?= $messageIsError ? ' color:#A33;' : '' ?>"><?= htmlspecialchars($message) ?></div><?php endif; ?>
 
 <?php if (!$restaurants): ?>
-  <div class="card">No restaurants yet â€” <a href="vendors.php">onboard a vendor</a> first.</div>
+  <div class="card">No restaurants yet — <a href="vendors.php">add a restaurant</a> first.</div>
 <?php else: ?>
 
 <div class="card">
@@ -111,21 +140,23 @@ include __DIR__ . '/includes/layout_top.php';
   <h2 style="margin-top:0;font-size:16px;">Add a menu item</h2>
   <form method="post" enctype="multipart/form-data">
     <input type="hidden" name="form" value="new_item">
-    <input type="hidden" name="restaurant_id" value="<?= $selectedRestaurantId ?>">
-    <div class="form-row"><label>Name</label><input type="text" name="name" required></div>
-    <div class="form-row"><label>Description</label><textarea name="description" rows="2"></textarea></div>
-    <div class="form-row"><label>Price (ZMW)</label><input type="number" name="price" step="0.01" min="0" required></div>
-    <div class="form-row">
-      <label>Category</label>
-      <select name="category">
-        <option value="food">Food</option>
-        <option value="drink">Drink</option>
-      </select>
+    <input type="hidden" name="restaurant_id" value="<?= htmlspecialchars($selectedRestaurantId) ?>">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+      <div class="form-row"><label>Name *</label><input type="text" name="name" required></div>
+      <div class="form-row"><label>Price (ZMW) *</label><input type="number" name="price" step="0.01" min="0" required></div>
+      <div class="form-row">
+        <label>Category</label>
+        <select name="category">
+          <option value="food">Food</option>
+          <option value="drink">Drink</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Photo</label><input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif"></div>
     </div>
-    <div class="form-row"><label>Photo</label><input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif"><p class="subtle" style="margin:4px 0 0;">JPG, PNG, WEBP, or GIF. iPhone photos: switch your camera to "Most Compatible" format first, or they'll be rejected.</p></div>
+    <div class="form-row"><label>Description</label><textarea name="description" rows="2"></textarea></div>
     <div class="form-row" style="flex-direction:row;align-items:center;gap:8px;">
       <input type="checkbox" name="is_featured" id="is_featured" style="width:auto;">
-      <label for="is_featured" style="margin:0;text-transform:none;font-weight:500;">Feature on the Home screen ("Today's Specials")</label>
+      <label for="is_featured" style="margin:0;text-transform:none;font-weight:500;">Feature as Special</label>
     </div>
     <button type="submit" class="btn">Add item</button>
   </form>
@@ -134,7 +165,7 @@ include __DIR__ . '/includes/layout_top.php';
 <div class="card">
   <h2 style="margin-top:0;font-size:16px;">Menu (<?= count($items) ?>)</h2>
   <table>
-    <thead><tr><th>Photo</th><th>Name</th><th>Category</th><th>Price</th><th>Status</th><th>Featured</th><th></th><th></th></tr></thead>
+    <thead><tr><th>Photo</th><th>Name</th><th>Category</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>
       <?php foreach ($items as $i): ?>
       <tr>
@@ -145,34 +176,58 @@ include __DIR__ . '/includes/layout_top.php';
             <div style="width:44px;height:44px;border-radius:8px;background:var(--yellow-soft);"></div>
           <?php endif; ?>
         </td>
-        <td><?= htmlspecialchars($i['name']) ?><br><span class="subtle"><?= htmlspecialchars($i['description'] ?? '') ?></span></td>
+        <td><strong><?= htmlspecialchars($i['name']) ?></strong><?php if (!empty($i['description'])): ?><br><span class="subtle"><?= htmlspecialchars($i['description']) ?></span><?php endif; ?></td>
         <td class="subtle" style="text-transform:capitalize;"><?= htmlspecialchars($i['category']) ?></td>
-        <td>K<?= number_format($i['price'], 2) ?></td>
-        <td><span class="badge badge-<?= $i['is_available'] ? 'picked_up' : 'cancelled' ?>"><?= $i['is_available'] ? 'Available' : 'Hidden' ?></span></td>
+        <td>K<?= number_format((float) $i['price'], 2) ?></td>
         <td>
-          <form method="post" style="margin:0;">
-            <input type="hidden" name="form" value="toggle_featured">
-            <input type="hidden" name="item_id" value="<?= $i['id'] ?>">
-            <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $i['is_featured'] ? 'â˜… Featured' : 'Feature it' ?></button>
-          </form>
+          <span class="badge badge-<?= $i['is_available'] ? 'picked_up' : 'cancelled' ?>"><?= $i['is_available'] ? 'Available' : 'Hidden' ?></span>
+          <?php if ($i['is_featured']): ?><span class="badge badge-confirmed">Special</span><?php endif; ?>
         </td>
-        <td>
-          <form method="post" style="margin:0;">
+        <td style="white-space:nowrap;">
+          <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:12px;" onclick="const r=document.getElementById('edit-item-<?= $i['id'] ?>');r.style.display=r.style.display==='table-row'?'none':'table-row'">Edit</button>
+          <form method="post" style="display:inline;">
+            <input type="hidden" name="form" value="toggle_featured">
+            <input type="hidden" name="restaurant_id" value="<?= htmlspecialchars($selectedRestaurantId) ?>">
+            <input type="hidden" name="item_id" value="<?= $i['id'] ?>">
+            <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $i['is_featured'] ? 'Unfeature' : 'Feature' ?></button>
+          </form>
+          <form method="post" style="display:inline;">
             <input type="hidden" name="form" value="toggle_item">
+            <input type="hidden" name="restaurant_id" value="<?= htmlspecialchars($selectedRestaurantId) ?>">
             <input type="hidden" name="item_id" value="<?= $i['id'] ?>">
             <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $i['is_available'] ? 'Hide' : 'Show' ?></button>
           </form>
-        </td>
-        <td>
-          <form method="post" style="margin:0;" onsubmit="return confirm('Delete this menu item?');">
+          <form method="post" style="display:inline;" onsubmit="return confirm('Delete this menu item?');">
             <input type="hidden" name="form" value="delete_item">
+            <input type="hidden" name="restaurant_id" value="<?= htmlspecialchars($selectedRestaurantId) ?>">
             <input type="hidden" name="item_id" value="<?= $i['id'] ?>">
             <button type="submit" class="btn btn-danger" style="padding:4px 10px;font-size:12px;">Delete</button>
           </form>
         </td>
       </tr>
+      <tr id="edit-item-<?= $i['id'] ?>" style="display:none;background:var(--cream);">
+        <td colspan="6">
+          <form method="post" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:10px 0;">
+            <input type="hidden" name="form" value="update_item">
+            <input type="hidden" name="restaurant_id" value="<?= htmlspecialchars($selectedRestaurantId) ?>">
+            <input type="hidden" name="item_id" value="<?= $i['id'] ?>">
+            <div class="form-row" style="margin:0;"><label>Name</label><input type="text" name="name" value="<?= htmlspecialchars($i['name']) ?>" required></div>
+            <div class="form-row" style="margin:0;"><label>Description</label><input type="text" name="description" value="<?= htmlspecialchars($i['description'] ?? '') ?>"></div>
+            <div class="form-row" style="margin:0;"><label>Price</label><input type="number" step="0.01" min="0" name="price" value="<?= htmlspecialchars($i['price']) ?>" style="width:95px;" required></div>
+            <div class="form-row" style="margin:0;">
+              <label>Category</label>
+              <select name="category">
+                <option value="food" <?= $i['category'] === 'food' ? 'selected' : '' ?>>Food</option>
+                <option value="drink" <?= $i['category'] === 'drink' ? 'selected' : '' ?>>Drink</option>
+              </select>
+            </div>
+            <div class="form-row" style="margin:0;"><label>New Photo (optional)</label><input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif"></div>
+            <button type="submit" class="btn">Save</button>
+          </form>
+        </td>
+      </tr>
       <?php endforeach; ?>
-      <?php if (!$items): ?><tr><td colspan="8" class="subtle">No items yet.</td></tr><?php endif; ?>
+      <?php if (!$items): ?><tr><td colspan="6" class="subtle">No items yet.</td></tr><?php endif; ?>
     </tbody>
   </table>
 </div>
