@@ -176,18 +176,74 @@
     }
 
     .live-badge {
+      position: relative;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
       margin: 0 auto 18px;
-      padding: 7px 14px;
+      padding: 8px 16px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      font-size: 12px;
+      background: linear-gradient(120deg, rgba(37, 99, 235, 0.24), rgba(249, 115, 22, 0.22), rgba(37, 99, 235, 0.24));
+      background-size: 220% 220%;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: 12.5px;
       font-weight: 700;
-      color: #DBEAFE;
-      backdrop-filter: blur(10px);
+      color: #F8FAFC;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 22px rgba(37, 99, 235, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      animation: badgeFlow 5s ease infinite, badgeFloat 3.4s ease-in-out infinite;
+    }
+
+    .live-badge::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -80%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      transform: skewX(-22deg);
+      animation: badgeSweep 3.2s ease-in-out infinite;
+    }
+
+    .corridor-arrow {
+      display: inline-block;
+      color: var(--orange);
+      font-weight: 800;
+      animation: arrowGlide 1.8s ease-in-out infinite;
+    }
+
+    @keyframes badgeFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    @keyframes badgeFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    @keyframes badgeSweep {
+      0% { left: -80%; }
+      55%, 100% { left: 135%; }
+    }
+
+    @keyframes arrowGlide {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(3px); }
+    }
+
+    .byline {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #93C5FD;
+      margin-top: 2px;
     }
 
     .pulse-dot {
@@ -486,7 +542,10 @@
 
     <div class="container" style="display:flex;flex-direction:column;flex:1;">
       <nav class="nav">
-        <a href="index.html" class="wordmark">bus<span class="n">N</span>stay</a>
+        <a href="index.html" style="display:flex;flex-direction:column;line-height:1.05;">
+          <span class="wordmark">bus<span class="n">N</span>stay</span>
+          <span class="byline">by Boigrify Limited</span>
+        </a>
         <div class="nav-btns">
           <a href="order-web/track.php" class="nav-pill">Track</a>
           <a href="order-web/register_restaurant.php" class="nav-pill">Partner</a>
@@ -496,7 +555,7 @@
       <div class="hero-main">
         <div class="live-badge">
           <span class="pulse-dot"></span>
-          <span>Live on Livingstone &harr; Lusaka Corridor</span>
+          <span>Live on Livingstone <span class="corridor-arrow">&harr;</span> Lusaka Corridor</span>
         </div>
 
         <h1 class="hero-title">Hot meals ready when your bus pulls in.</h1>
@@ -584,7 +643,7 @@
     </section>
 
     <footer class="footer">
-      <strong>bus<span style="color:#F97316;">N</span>stay</strong> &middot; Contact: <a href="mailto:boigrify@gmail.com" style="color:#2563EB;font-weight:600;">boigrify@gmail.com</a>
+      <strong>bus<span style="color:#F97316;">N</span>stay</strong> by <strong>Boigrify Limited</strong> &middot; Contact: <a href="mailto:boigrify@gmail.com" style="color:#2563EB;font-weight:600;">boigrify@gmail.com</a>
     </footer>
   </main>
 
