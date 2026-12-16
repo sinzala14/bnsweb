@@ -74,4 +74,9 @@ $isLocalHost = isset($_SERVER['HTTP_HOST']) && str_starts_with($_SERVER['HTTP_HO
 define('ADMIN_PORTAL_URL', rtrim(getenv('ADMIN_PORTAL_URL') ?: ($isLocalHost ? 'http://localhost:8081' : 'https://boigrify.store/admin-portal'), '/'));
 define('ORDER_WEB_URL', rtrim(getenv('ORDER_WEB_URL') ?: ($isLocalHost ? 'http://localhost:8083' : 'https://boigrify.store/order-web'), '/'));
 
+// ---------- EMAIL (RESEND) ----------
+define('RESEND_API_KEY', getenv('RESEND_API_KEY') ?: '');
+define('MAIL_FROM_EMAIL', getenv('MAIL_FROM_EMAIL') ?: 'no-reply@boigrify.store');
+define('MAIL_FROM_NAME', getenv('MAIL_FROM_NAME') ?: 'busNstay');
+
 

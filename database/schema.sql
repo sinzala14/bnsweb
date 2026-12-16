@@ -22,6 +22,8 @@ CREATE TABLE users (
     password_hash   VARCHAR(255) NOT NULL,
     role            user_role NOT NULL DEFAULT 'traveler',
     is_frozen       BOOLEAN NOT NULL DEFAULT false,   -- admin can freeze an account to block login
+    email_verified  BOOLEAN NOT NULL DEFAULT false,
+    email_verified_at TIMESTAMPTZ,
     firebase_device_token TEXT,        -- FIREBASE PLACEHOLDER: FCM token for push notifications
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -191,6 +193,19 @@ CREATE TABLE reports (
     status      VARCHAR(10) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ---------- EMAIL VERIFICATION & PASSWORD RESET CODES ----------
+CREATE TABLE email_codes (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email       VARCHAR(150) NOT NULL,
+    purpose     VARCHAR(20) NOT NULL CHECK (purpose IN ('verify_email', 'reset_password')),
+    code        VARCHAR(10) NOT NULL,
+    expires_at  TIMESTAMPTZ NOT NULL,
+    used_at     TIMESTAMPTZ,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_email_codes_lookup ON email_codes (LOWER(email), purpose, created_at DESC);
 
 -- ---------- INDEXES ----------
 CREATE INDEX idx_restaurants_stop ON restaurants(stop_id);

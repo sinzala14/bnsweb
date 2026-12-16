@@ -1,14 +1,15 @@
 <?php
 /**
- * busNstay Ordering Web â€” Customer Sign In & Create Account.
- * Shares the exact same PostgreSQL `users` table as traveler_app so customers
- * can track orders across any phone or device.
+ * busNstay Ordering Web — Customer Sign In & Create Account.
+ * Sends a 6-digit email verification code via Resend on sign-up, and links
+ * to reset_password.php for password recovery.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
-$next = safe_next_page($_REQUEST['next'] ?? 'checkout.php', 'checkout.php');
-$mode = ($_REQUEST['mode'] ?? 'register') === 'login' ? 'login' : 'register';
+$next  = safe_next_page($_REQUEST['next'] ?? 'checkout.php', 'checkout.php');
+$mode  = ($_REQUEST['mode'] ?? 'register') === 'login' ? 'login' : 'register';
 $error = '';
+$info  = !empty($_GET['reset']) ? 'Password updated! Sign in with your new password.' : '';
 
 if (customer_user()) {
     header('Location: ' . $next);
@@ -27,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($email === '' || $password === '') {
             $error = 'Enter your email and password.';
         } else {
-            $stmt = $pdo->prepare('SELECT id, full_name, email, phone, password_hash, is_frozen FROM users WHERE LOWER(email) = ? LIMIT 1');
+            $stmt = $pdo->prepare('SELECT id, full_name, email, phone, password_hash, is_frozen, email_verified FROM users WHERE LOWER(email) = ? LIMIT 1');
             $stmt->execute([$email]);
             $user = $stmt->fetch();
 
@@ -35,6 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Invalid email or password.';
             } elseif (!empty($user['is_frozen'])) {
                 $error = 'This account is suspended. Contact support.';
+            } elseif (empty($user['email_verified'])) {
+                create_and_send_email_code($pdo, $user['id'], $user['email'], $user['full_name'], 'verify_email');
+                header('Location: verify_email.php?sent=1&email=' . rawurlencode($user['email']) . '&next=' . rawurlencode($next));
+                exit;
             } else {
                 customer_login($user);
                 header('Location: ' . $next);
@@ -52,23 +57,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $error = 'Enter a valid email address.';
         } else {
-            $dup = $pdo->prepare('SELECT email, phone FROM users WHERE LOWER(email) = ? OR phone = ? LIMIT 1');
+            $dup = $pdo->prepare('SELECT id, email, phone, email_verified, full_name FROM users WHERE LOWER(email) = ? OR phone = ? LIMIT 1');
             $dup->execute([$email, $phone]);
             $existing = $dup->fetch();
             if ($existing) {
+                if (strtolower((string) $existing['email']) === $email && empty($existing['email_verified'])) {
+                    // Resend code if they started signup earlier and didn't verify yet
+                    create_and_send_email_code($pdo, $existing['id'], $email, $existing['full_name'], 'verify_email');
+                    header('Location: verify_email.php?sent=1&email=' . rawurlencode($email) . '&next=' . rawurlencode($next));
+                    exit;
+                }
                 $error = 'An account with that email or phone already exists. Sign in instead.';
             } else {
                 $hash = password_hash($password, PASSWORD_BCRYPT);
                 $ins = $pdo->prepare(
-                    "INSERT INTO users (full_name, phone, email, password_hash, role)
-                     VALUES (?, ?, ?, ?, 'traveler')
+                    "INSERT INTO users (full_name, phone, email, password_hash, role, email_verified)
+                     VALUES (?, ?, ?, ?, 'traveler', false)
                      RETURNING id, full_name, email, phone"
                 );
                 $ins->execute([$fullName, $phone, $email, $hash]);
                 $newUser = $ins->fetch();
-                customer_login($newUser);
-                header('Location: ' . $next);
-                exit;
+
+                $sent = create_and_send_email_code($pdo, $newUser['id'], $newUser['email'], $newUser['full_name'], 'verify_email');
+                if (!$sent['ok']) {
+                    $error = 'Account created, but email failed: ' . ($sent['error'] ?? 'Check RESEND_API_KEY') . '. You can resend on the verify screen.';
+                } else {
+                    header('Location: verify_email.php?sent=1&email=' . rawurlencode($newUser['email']) . '&next=' . rawurlencode($next));
+                    exit;
+                }
             }
         }
     }
@@ -79,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay â€” Account</title>
+  <title>busNstay — Account</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -111,6 +127,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           Sign In
         </a>
       </div>
+
+      <?php if ($info): ?>
+        <div class="info-box green">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
+          <span><?= h($info) ?></span>
+        </div>
+      <?php endif; ?>
 
       <?php if ($error): ?>
         <div class="error-box"><?= h($error) ?></div>
@@ -155,7 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <button type="submit" class="btn" style="width:100%;font-size:15px;">
             <svg class="ico" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
-            Create Account &amp; Continue
+            Send Verification Code
           </button>
         </form>
       <?php else: ?>
@@ -179,9 +202,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <input type="password" id="password" name="password" required placeholder="Your password">
           </div>
 
+          <div style="text-align:right;margin:-4px 0 14px;">
+            <a href="reset_password.php?next=<?= h($next) ?>" class="subtle" style="color:var(--blue);font-weight:600;">Forgot password?</a>
+          </div>
+
           <button type="submit" class="btn" style="width:100%;font-size:15px;">
             <svg class="ico" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
-            Sign In &amp; Continue
+            Sign In
           </button>
         </form>
       <?php endif; ?>

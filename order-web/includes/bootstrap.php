@@ -9,6 +9,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . '/../../backend/includes/env_loader.php';
 require_once __DIR__ . '/../../backend/config/config.php';
+require_once __DIR__ . '/../../backend/includes/mailer.php';
 require_once __DIR__ . '/../../backend/modules/pricing/FeeCalculator.php';
 require_once __DIR__ . '/../../backend/modules/eta/EtaCalculator.php';
 
