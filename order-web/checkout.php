@@ -320,11 +320,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 
               <label class="pay-option <?= ($_POST['checkout_type'] ?? '') === 'mobile_money' ? 'selected' : '' ?>" id="optMomo" onclick="selectCheckout('mobile_money')">
                 <input type="radio" name="checkout_type" value="mobile_money" <?= ($_POST['checkout_type'] ?? '') === 'mobile_money' ? 'checked' : '' ?>>
+                <span style="position:absolute;top:8px;right:8px;background:var(--orange);color:#fff;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;padding:2px 7px;border-radius:999px;">Coming Soon</span>
                 <div class="pay-title">
                   <svg class="ico" style="color:var(--orange);" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></svg>
                   Mobile Money
                 </div>
-                <div class="pay-sub">MTN / Airtel</div>
+                <div class="pay-sub">Instant MTN / Airtel &middot; Coming Soon</div>
               </label>
             </div>
 
