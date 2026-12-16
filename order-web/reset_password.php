@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Reset Password with 6-Digit Email Code (via Resend).
+ * busNstay Ordering Web â€” Reset Password with 6-Digit Email Code (via Resend).
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
@@ -74,9 +74,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay — Reset Password</title>
+  <title>busNstay â€” Reset Password</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/style.css?v=4">
 </head>
 <body>
   <header class="topbar">

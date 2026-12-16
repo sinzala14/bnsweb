@@ -73,8 +73,8 @@ svg.ico-lg { width: 24px; height: 24px; }
 .container {
   max-width: 960px;
   margin: 0 auto;
-  padding-left: calc(20px + env(safe-area-inset-left, 0px));
-  padding-right: calc(20px + env(safe-area-inset-right, 0px));
+  padding-left: calc(24px + env(safe-area-inset-left, 0px));
+  padding-right: calc(24px + env(safe-area-inset-right, 0px));
 }
 
 /* ---------- iOS / Material Frosted Top Bar ---------- */
@@ -95,13 +95,14 @@ svg.ico-lg { width: 24px; height: 24px; }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 2px;
+  padding: 14px 6px;
 }
 
 .brand-stack {
   display: flex;
   flex-direction: column;
   line-height: 1.05;
+  padding-left: 4px;
 }
 
 .brand-wordmark {

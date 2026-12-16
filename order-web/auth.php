@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Customer Sign In & Create Account.
+ * busNstay Ordering Web â€” Customer Sign In & Create Account.
  * Sends a 6-digit email verification code via Resend on sign-up, and links
  * to reset_password.php for password recovery.
  */
@@ -95,9 +95,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay — Account</title>
+  <title>busNstay â€” Account</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/style.css?v=4">
 </head>
 <body>
   <header class="topbar">

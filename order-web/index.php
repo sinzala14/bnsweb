@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web â€” Mobile-First Storefront.
+ * busNstay Ordering Web Ã¢â‚¬â€ Mobile-First Storefront.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
@@ -76,9 +76,9 @@ $user = customer_user();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay â€” Orders</title>
+  <title>busNstay Ã¢â‚¬â€ Orders</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/style.css?v=4">
 </head>
 <body>
   <header class="topbar">
