@@ -1,10 +1,13 @@
 <?php
 /**
- * busNstay Ordering Web ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Mobile-First Checkout.
- * Requires a customer account to complete checkout so orders are tied to
- * a verified user and trackable across any device.
+ * busNstay Ordering Web — Mobile-First Checkout.
+ * Supports:
+ *   - Ordering from any stop before the destination stop (bidirectional)
+ *   - Live GPS "Use My Location" + Google Maps Distance Matrix / 90 km/h bus speed limit ETA
+ *   - Same-stop / prep-time warning advising customers to choose a stop ahead or within their area
  */
 require_once __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/../backend/includes/integrations.php';
 
 $pdo = order_db();
 $cart = cart_summary();
@@ -12,13 +15,36 @@ $user = customer_user();
 $agentDutyEmail = get_agent_on_duty_email($pdo);
 $error = '';
 
-$stopDistanceKm = null;
+$allStops = $pdo->query(
+    "SELECT s.id, s.name, s.sequence_no, s.latitude, s.longitude,
+            COALESCE(rd.distance_km, CASE WHEN LOWER(s.name) = 'livingstone' THEN 0 ELSE NULL END) AS corridor_km
+     FROM stops s
+     LEFT JOIN route_distances rd ON rd.stop_id = s.id
+     ORDER BY s.sequence_no ASC, s.name ASC"
+)->fetchAll();
+
+$stopsById = [];
+foreach ($allStops as $s) {
+    $stopsById[$s['id']] = $s;
+}
+
+// Fetch restaurant prep time for accurate same-stop prep-time check
+$restaurantPrepMin = 15;
+if (!empty($cart['restaurant_id'])) {
+    $pStmt = $pdo->prepare('SELECT avg_prep_minutes FROM restaurants WHERE id = ?');
+    $pStmt->execute([$cart['restaurant_id']]);
+    $pVal = $pStmt->fetchColumn();
+    if ($pVal) $restaurantPrepMin = (int) $pVal;
+}
+
+// Default origin stop: pick a stop before the restaurant's stop if possible
+$defaultOriginStopId = '';
 if (!empty($cart['stop_id'])) {
-    $dStmt = $pdo->prepare('SELECT distance_km FROM route_distances WHERE stop_id = ?');
-    $dStmt->execute([$cart['stop_id']]);
-    $val = $dStmt->fetchColumn();
-    if ($val !== false) {
-        $stopDistanceKm = (float) $val;
+    foreach ($allStops as $s) {
+        if ($s['id'] !== $cart['stop_id']) {
+            $defaultOriginStopId = $s['id'];
+            break;
+        }
     }
 }
 
@@ -26,31 +52,34 @@ $defaultDeparture = date('Y-m-d\TH:i');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     if ($agentDutyEmail === '') {
-        $error = 'Ordering is currently paused Ã¢â‚¬â€ no agent is on duty right now.';
+        $error = 'Ordering is currently paused — no agent is on duty right now.';
     } elseif (!$user) {
         header('Location: auth.php?mode=register&next=checkout.php');
         exit;
     }
 
     if ($error === '') {
-    $busName      = trim($_POST['bus_name'] ?? '');
-    $departureRaw = trim($_POST['departure_time'] ?? '');
-    $notes        = trim($_POST['special_instructions'] ?? '');
-    $checkoutType = $_POST['checkout_type'] ?? 'whatsapp';
-    $momoNetwork  = $_POST['momo_network'] ?? 'mtn_momo';
-    $paymentPhone = trim($_POST['payment_phone'] ?? '');
+        $busName      = trim($_POST['bus_name'] ?? '');
+        $departureRaw = trim($_POST['departure_time'] ?? '');
+        $originStopId = trim($_POST['origin_stop_id'] ?? '');
+        $travelerLat  = isset($_POST['traveler_lat']) && is_numeric($_POST['traveler_lat']) ? (float) $_POST['traveler_lat'] : null;
+        $travelerLng  = isset($_POST['traveler_lng']) && is_numeric($_POST['traveler_lng']) ? (float) $_POST['traveler_lng'] : null;
+        $notes        = trim($_POST['special_instructions'] ?? '');
+        $checkoutType = $_POST['checkout_type'] ?? 'whatsapp';
+        $momoNetwork  = $_POST['momo_network'] ?? 'mtn_momo';
+        $paymentPhone = trim($_POST['payment_phone'] ?? '');
 
-    if ($busName === '' || $departureRaw === '') {
-        $error = 'Enter your bus name and departure time.';
-    } elseif ($checkoutType === 'mobile_money' && $paymentPhone === '') {
-        $error = 'Enter your Mobile Money phone number.';
-    } else {
-        try {
-            $departureTime = new DateTimeImmutable($departureRaw);
-        } catch (Exception $e) {
-            $error = 'Enter a valid departure time.';
+        if ($busName === '' || $departureRaw === '') {
+            $error = 'Enter your bus name and departure time.';
+        } elseif ($checkoutType === 'mobile_money' && $paymentPhone === '') {
+            $error = 'Enter your Mobile Money phone number.';
+        } else {
+            try {
+                $departureTime = new DateTimeImmutable($departureRaw);
+            } catch (Exception $e) {
+                $error = 'Enter a valid departure time.';
+            }
         }
-    }
     }
 
     if ($error === '') {
@@ -60,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             $stopId       = $cart['stop_id'];
 
             $restStmt = $pdo->prepare(
-                "SELECT id, name, station_location, stop_id
+                "SELECT id, name, station_location, stop_id, avg_prep_minutes
                  FROM restaurants
                  WHERE id = ? AND approval_status = 'approved' AND is_open = true"
             );
@@ -96,12 +125,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             $commission = round($subtotal * (PLATFORM_COMMISSION_PERCENT / 100), 2);
             $orderSummary = implode(', ', $summaryParts);
 
-            if ($stopDistanceKm !== null && $stopDistanceKm > 0) {
-                $estimatedArrival = EtaCalculator::estimateArrival($departureTime, $stopDistanceKm);
-            } else {
-                $estimatedArrival = $departureTime->modify('+45 minutes');
+            // Compute ETA using live GPS (Google Maps or Haversine) OR bidirectional stop-to-stop at 90 km/h bus speed limit
+            $destStop = $stopsById[$stopId] ?? null;
+            $etaSource = 'distance_table';
+            $durationSec = 45 * 60;
+            $etaBaseTime = $departureTime;
+
+            if ($travelerLat !== null && $travelerLng !== null && $destStop) {
+                $etaBaseTime = new DateTimeImmutable('now');
+                $gEst = google_maps_route_estimate($travelerLat, $travelerLng, (float) $destStop['latitude'], (float) $destStop['longitude']);
+                if ($gEst) {
+                    $durationSec = (int) $gEst['duration_seconds'];
+                    $etaSource   = 'google_maps';
+                } else {
+                    $distKm      = haversine_km($travelerLat, $travelerLng, (float) $destStop['latitude'], (float) $destStop['longitude']) * 1.18;
+                    $durationSec = (int) round(($distKm / 90.0) * 3600);
+                    $etaSource   = 'gps';
+                }
+            } elseif ($originStopId !== '' && isset($stopsById[$originStopId]) && $destStop) {
+                $orig = $stopsById[$originStopId];
+                if ($originStopId === $stopId) {
+                    $durationSec = max(15, (int) $restaurant['avg_prep_minutes']) * 60;
+                } elseif ($orig['corridor_km'] !== null && $destStop['corridor_km'] !== null) {
+                    $distKm      = abs((float) $destStop['corridor_km'] - (float) $orig['corridor_km']);
+                    $durationSec = (int) round(($distKm / 90.0) * 3600);
+                } else {
+                    $distKm      = haversine_km((float) $orig['latitude'], (float) $orig['longitude'], (float) $destStop['latitude'], (float) $destStop['longitude']) * 1.18;
+                    $durationSec = (int) round(($distKm / 90.0) * 3600);
+                }
             }
 
+            $estimatedArrival = $etaBaseTime->modify("+{$durationSec} seconds");
             $travelerId   = $user['id'];
             $approvalCode = generate_approval_code($pdo);
 
@@ -116,12 +170,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             $orderStmt = $pdo->prepare(
                 "INSERT INTO orders (
                     traveler_id, restaurant_id, stop_id, status,
+                    traveler_lat, traveler_lng,
                     bus_name, order_summary, customer_time_track, estimated_arrival, eta_source,
                     subtotal, fee_type, fee_amount, total_amount, commission_amount,
                     special_instructions, approval_code, payment_channel
                  ) VALUES (
                     ?, ?, ?, 'placed',
-                    ?, ?, ?, ?, 'distance_table',
+                    ?, ?,
+                    ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?,
                     ?, ?, ?
                  ) RETURNING id"
@@ -130,10 +186,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                 $travelerId,
                 $restaurantId,
                 $stopId,
+                $travelerLat,
+                $travelerLng,
                 $busName,
                 $orderSummary,
                 $departureTime->format(DateTimeInterface::ATOM),
                 $estimatedArrival->format(DateTimeInterface::ATOM),
+                $etaSource,
                 $subtotal,
                 $fee['type'],
                 $fee['amount'],
@@ -154,8 +213,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             }
 
             $histNote = $checkoutType === 'whatsapp'
-                ? 'Web order placed via WhatsApp ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â awaiting admin payment verification'
-                : 'Web order placed via Mobile Money ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â awaiting admin payment verification';
+                ? 'Web order placed via WhatsApp — awaiting admin payment verification'
+                : 'Web order placed via Mobile Money — awaiting admin payment verification';
 
             $pdo->prepare(
                 "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -177,7 +236,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             $pdo->commit();
             cart_clear();
 
-            // Email the secret Approval Code + direct Approval Form link to the Agent on Duty
             $emailItems = array_map(static fn($li) => [
                 'item_name'  => $li[1],
                 'quantity'   => $li[3],
@@ -213,7 +271,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Checkout</title>
+  <title>busNstay — Checkout</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=6">
 </head>
@@ -298,18 +356,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
               <h3 style="margin-bottom:6px;color:var(--blue-dark);">Account Required</h3>
               <p class="subtle" style="margin:0 0 18px;">Create an account or sign in to finish checkout and track orders on any device.</p>
               <div style="display:grid;gap:10px;">
-                <a href="auth.php?mode=register&amp;next=checkout.php" class="btn" style="width:100%;">
-                  <svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
-                  Create Account
-                </a>
-                <a href="auth.php?mode=login&amp;next=checkout.php" class="btn btn-outline" style="width:100%;">
-                  <svg class="ico" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
-                  Sign In
-                </a>
+                <a href="auth.php?mode=register&amp;next=checkout.php" class="btn" style="width:100%;">Create Account</a>
+                <a href="auth.php?mode=login&amp;next=checkout.php" class="btn btn-outline" style="width:100%;">Sign In</a>
               </div>
             </div>
           <?php else: ?>
             <form method="post" class="card" id="checkoutForm">
+              <input type="hidden" id="traveler_lat" name="traveler_lat" value="">
+              <input type="hidden" id="traveler_lng" name="traveler_lng" value="">
+
               <div class="info-box" style="justify-content:space-between;">
                 <span style="display:inline-flex;align-items:center;gap:8px;">
                   <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
@@ -325,6 +380,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                 <div class="error-box"><?= h($error) ?></div>
               <?php endif; ?>
 
+              <div class="form-row">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <label for="origin_stop_id" style="margin:0;">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
+                    Where are you now? *
+                  </label>
+                  <button type="button" id="gpsBtn" onclick="useLiveLocation()" style="background:var(--blue-soft);color:var(--blue);border:none;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                    Use GPS
+                  </button>
+                </div>
+                <select id="origin_stop_id" name="origin_stop_id" onchange="clearGpsAndEstimate()">
+                  <?php foreach ($allStops as $s): ?>
+                    <option value="<?= h($s['id']) ?>" <?= ($_POST['origin_stop_id'] ?? $defaultOriginStopId) === $s['id'] ? 'selected' : '' ?>>
+                      <?= h($s['name']) ?><?= $s['id'] === $cart['stop_id'] ? ' (Same stop as restaurant)' : '' ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+
+              <div id="sameStopWarning" class="info-box orange" style="display:none;flex-direction:column;align-items:flex-start;gap:8px;">
+                <div style="display:flex;gap:8px;align-items:flex-start;">
+                  <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                  <span id="sameStopWarningText"></span>
+                </div>
+                <div id="suggestedStopsRow" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+              </div>
+
               <div class="form-grid">
                 <div class="form-row">
                   <label for="bus_name">
@@ -338,16 +421,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                     Departure *
                   </label>
-                  <input type="datetime-local" id="departure_time" name="departure_time" required value="<?= h($_POST['departure_time'] ?? $defaultDeparture) ?>" onchange="updateEtaPreview()">
+                  <input type="datetime-local" id="departure_time" name="departure_time" required value="<?= h($_POST['departure_time'] ?? $defaultDeparture) ?>" onchange="refreshEta()">
                 </div>
               </div>
 
-              <div class="info-box" style="justify-content:space-between;">
-                <span style="display:inline-flex;align-items:center;gap:6px;">
-                  <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                  ETA (<?= h($cart['stop_name']) ?>)
-                </span>
-                <strong id="etaPreviewText">...</strong>
+              <div class="info-box" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                <div>
+                  <div style="font-weight:700;display:inline-flex;align-items:center;gap:5px;">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                    Est. Arrival at <?= h($cart['stop_name']) ?>
+                  </div>
+                  <div class="subtle" id="etaMetaText">Calculating distance &amp; bus speed...</div>
+                </div>
+                <strong id="etaPreviewText" style="font-size:16px;color:var(--blue-dark);">...</strong>
               </div>
 
               <div class="form-row">
@@ -411,7 +497,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
   </main>
 
   <script>
-    const stopDistanceKm = <?= $stopDistanceKm !== null ? json_encode($stopDistanceKm) : 'null' ?>;
+    const destStopId = <?= json_encode($cart['stop_id'] ?? '') ?>;
+    const prepMinutes = <?= (int) $restaurantPrepMin ?>;
 
     function selectCheckout(type) {
       document.getElementById('optWhatsapp')?.classList.toggle('selected', type === 'whatsapp');
@@ -422,18 +509,94 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       if (r) r.checked = true;
     }
 
-    function updateEtaPreview() {
-      const val = document.getElementById('departure_time')?.value;
-      const out = document.getElementById('etaPreviewText');
-      if (!val || !out) return;
-      const dep = new Date(val);
-      if (isNaN(dep.getTime())) return;
-      const addMs = (stopDistanceKm && stopDistanceKm > 0)
-        ? Math.round((stopDistanceKm / 100) * 3600 * 1000)
-        : 45 * 60 * 1000;
-      const eta = new Date(dep.getTime() + addMs);
-      out.textContent = eta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' +
-                        eta.toLocaleDateString([], { day: '2-digit', month: 'short' });
+    function clearGpsAndEstimate() {
+      const lat = document.getElementById('traveler_lat');
+      const lng = document.getElementById('traveler_lng');
+      if (lat) lat.value = '';
+      if (lng) lng.value = '';
+      refreshEta();
+    }
+
+    function useLiveLocation() {
+      const btn = document.getElementById('gpsBtn');
+      if (!navigator.geolocation) {
+        alert('GPS is not supported on this browser. Please choose your current stop from the list.');
+        return;
+      }
+      if (btn) btn.textContent = 'Locating...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          document.getElementById('traveler_lat').value = pos.coords.latitude.toFixed(6);
+          document.getElementById('traveler_lng').value = pos.coords.longitude.toFixed(6);
+          if (btn) btn.textContent = 'GPS Active';
+          refreshEta();
+        },
+        () => {
+          if (btn) btn.textContent = 'Use GPS';
+          alert('Could not access GPS location. Please choose your current stop manually.');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    async function refreshEta() {
+      if (!destStopId) return;
+      const lat = document.getElementById('traveler_lat')?.value || '';
+      const lng = document.getElementById('traveler_lng')?.value || '';
+      const originStopId = document.getElementById('origin_stop_id')?.value || '';
+      const dep = document.getElementById('departure_time')?.value || '';
+
+      const params = new URLSearchParams({
+        dest_stop_id: destStopId,
+        prep_minutes: String(prepMinutes),
+      });
+      if (lat && lng) {
+        params.set('lat', lat);
+        params.set('lng', lng);
+      } else if (originStopId) {
+        params.set('origin_stop_id', originStopId);
+        if (dep) params.set('departure', dep);
+      }
+
+      try {
+        const res = await fetch('api/eta_estimate.php?' + params.toString());
+        const data = await res.json();
+        if (!data.success) return;
+
+        const out = document.getElementById('etaPreviewText');
+        const meta = document.getElementById('etaMetaText');
+        const warnBox = document.getElementById('sameStopWarning');
+        const warnTxt = document.getElementById('sameStopWarningText');
+        const sugRow = document.getElementById('suggestedStopsRow');
+
+        if (out) out.textContent = data.eta_display;
+        if (meta) {
+          const hrs = Math.floor(data.travel_minutes / 60);
+          const mins = data.travel_minutes % 60;
+          const durStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`;
+          const srcLabel = data.source === 'google_maps' ? 'Google Maps' : `${data.speed_limit_kmh} km/h bus avg`;
+          meta.textContent = `${data.origin_label} → ${data.dest_stop_name} · ${data.distance_km} km (${durStr}, ${srcLabel})`;
+        }
+
+        if (warnBox && warnTxt && sugRow) {
+          if (data.too_close && data.warning) {
+            warnTxt.textContent = data.warning;
+            sugRow.innerHTML = '';
+            (data.suggested_stops || []).forEach((s) => {
+              const a = document.createElement('a');
+              a.href = 'index.php?stop_id=' + encodeURIComponent(s.id);
+              a.className = 'chip';
+              a.style.padding = '5px 10px';
+              a.style.fontSize = '12px';
+              a.textContent = 'Order at ' + s.name + ' →';
+              sugRow.appendChild(a);
+            });
+            warnBox.style.display = 'flex';
+          } else {
+            warnBox.style.display = 'none';
+          }
+        }
+      } catch (e) {}
     }
 
     async function updateQty(menuItemId, newQty) {
@@ -445,7 +608,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       window.location.reload();
     }
 
-    updateEtaPreview();
+    refreshEta();
   </script>
 </body>
 </html>

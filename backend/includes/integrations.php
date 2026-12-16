@@ -6,13 +6,78 @@
  */
 require_once __DIR__ . '/../config/config.php';
 
-// ================== GOOGLE MAPS ==================
+// ================== GOOGLE MAPS & BUS ETA ==================
+
+/**
+ * Queries Google Maps Distance Matrix API when GOOGLE_MAPS_API_KEY is configured.
+ * Returns ['distance_km' => float, 'duration_seconds' => int, 'source' => 'google_maps'] or null.
+ */
+function google_maps_route_estimate(float $fromLat, float $fromLng, float $toLat, float $toLng): ?array {
+    $apiKey = defined('GOOGLE_MAPS_API_KEY') ? GOOGLE_MAPS_API_KEY : (getenv('GOOGLE_MAPS_API_KEY') ?: '');
+    if ($apiKey === '' || str_starts_with($apiKey, 'YOUR_')) {
+        return null;
+    }
+
+    $url = 'https://maps.googleapis.com/maps/api/distancematrix/json?' . http_build_query([
+        'origins'      => "{$fromLat},{$fromLng}",
+        'destinations' => "{$toLat},{$toLng}",
+        'mode'         => 'driving',
+        'units'        => 'metric',
+        'key'          => $apiKey,
+    ]);
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 8,
+    ]);
+    $resp = curl_exec($ch);
+    $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($http < 200 || $http >= 300 || !$resp) {
+        return null;
+    }
+    $data = json_decode((string) $resp, true);
+    $elem = $data['rows'][0]['elements'][0] ?? null;
+    if (!$elem || ($elem['status'] ?? '') !== 'OK') {
+        return null;
+    }
+
+    $meters  = (float) ($elem['distance']['value'] ?? 0);
+    $seconds = (int) ($elem['duration']['value'] ?? 0);
+    if ($meters <= 0 || $seconds <= 0) {
+        return null;
+    }
+
+    $distanceKm = round($meters / 1000, 1);
+    // Respect intercity bus speed limit (90 km/h avg) so buses aren't overestimated as fast cars
+    $minBusSeconds = (int) round(($distanceKm / 90.0) * 3600);
+    return [
+        'distance_km'      => $distanceKm,
+        'duration_seconds' => max($seconds, $minBusSeconds),
+        'source'           => 'google_maps',
+    ];
+}
+
 function google_maps_eta_seconds(float $fromLat, float $fromLng, float $toLat, float $toLng): int {
-    return 0;
+    $est = google_maps_route_estimate($fromLat, $fromLng, $toLat, $toLng);
+    return $est ? (int) $est['duration_seconds'] : 0;
 }
 
 function google_maps_reverse_geocode(float $lat, float $lng): string {
     return '';
+}
+
+/**
+ * Haversine distance in km between two GPS coordinates.
+ */
+function haversine_km(float $lat1, float $lng1, float $lat2, float $lng2): float {
+    $earthKm = 6371.0;
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLng = deg2rad($lng2 - $lng1);
+    $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+    return $earthKm * 2 * atan2(sqrt($a), sqrt(1 - $a));
 }
 
 // ================== FIREBASE CLOUD MESSAGING (HTTP v1) ==================
