@@ -3,7 +3,7 @@
 -- than only the manually-entered ETA. One row per GPS ping.
 
 CREATE TABLE IF NOT EXISTS location_pings (
-    id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id    UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     latitude    DOUBLE PRECISION NOT NULL,
     longitude   DOUBLE PRECISION NOT NULL,

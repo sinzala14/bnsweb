@@ -1,6 +1,6 @@
 -- Adds the six main stopping points along the Livingstone-Lusaka corridor
 -- to whichever route is already named 'Livingstone - Lusaka'. Safe to run
--- on an existing database — skips any stop name that's already there
+-- on an existing database â€” skips any stop name that's already there
 -- (e.g. if you already added "hungry lion" or others manually via the
 -- admin portal, those are left untouched).
 
@@ -11,7 +11,7 @@ BEGIN
     SELECT id INTO v_route_id FROM routes WHERE name = 'Livingstone - Lusaka' LIMIT 1;
 
     IF v_route_id IS NULL THEN
-        RAISE EXCEPTION 'No route named "Livingstone - Lusaka" found — check the routes table first.';
+        RAISE EXCEPTION 'No route named "Livingstone - Lusaka" found â€” check the routes table first.';
     END IF;
 
     INSERT INTO stops (route_id, name, sequence_no, latitude, longitude)

@@ -4,7 +4,7 @@
 -- Region: Livingstone <-> Lusaka (expandable)
 -- =========================================================
 
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- Uses PostgreSQL built-in gen_random_uuid() (no extension privilege required)
 
 -- ---------- ENUM TYPES ----------
 CREATE TYPE user_role       AS ENUM ('traveler', 'vendor', 'admin');
@@ -15,7 +15,7 @@ CREATE TYPE approval_status AS ENUM ('pending', 'approved', 'rejected');
 
 -- ---------- USERS ----------
 CREATE TABLE users (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     full_name       VARCHAR(150) NOT NULL,
     phone           VARCHAR(20) UNIQUE NOT NULL,
     email           VARCHAR(150) UNIQUE,
@@ -30,7 +30,7 @@ CREATE TABLE users (
 
 -- ---------- ROUTES & STOPS ----------
 CREATE TABLE routes (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name            VARCHAR(150) NOT NULL,
     origin          VARCHAR(100) NOT NULL,
     destination     VARCHAR(100) NOT NULL,
@@ -39,7 +39,7 @@ CREATE TABLE routes (
 );
 
 CREATE TABLE stops (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     route_id        UUID NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
     name            VARCHAR(150) NOT NULL,
     sequence_no     INTEGER NOT NULL,
@@ -50,7 +50,7 @@ CREATE TABLE stops (
 
 -- ---------- RESTAURANTS / VENDORS ----------
 CREATE TABLE restaurants (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     owner_user_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name            VARCHAR(150) NOT NULL,
     description     TEXT,
@@ -67,7 +67,7 @@ CREATE TABLE restaurants (
 );
 
 CREATE TABLE menu_items (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     restaurant_id   UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
     name            VARCHAR(150) NOT NULL,
     description     TEXT,
@@ -83,7 +83,7 @@ CREATE TABLE menu_items (
 
 -- ---------- ORDERS ----------
 CREATE TABLE orders (
-    id                    UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     traveler_id           UUID NOT NULL REFERENCES users(id),
     restaurant_id         UUID NOT NULL REFERENCES restaurants(id),
     stop_id               UUID NOT NULL REFERENCES stops(id),
@@ -112,7 +112,7 @@ CREATE TABLE orders (
 );
 
 CREATE TABLE order_items (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id        UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     menu_item_id    UUID NOT NULL REFERENCES menu_items(id),
     item_name       VARCHAR(150) NOT NULL,
@@ -122,7 +122,7 @@ CREATE TABLE order_items (
 );
 
 CREATE TABLE order_status_history (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id        UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     status          order_status NOT NULL,
     changed_by      UUID REFERENCES users(id),
@@ -131,7 +131,7 @@ CREATE TABLE order_status_history (
 );
 
 CREATE TABLE eta_updates (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id        UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     previous_eta    TIMESTAMPTZ NOT NULL,
     new_eta         TIMESTAMPTZ NOT NULL,
@@ -142,7 +142,7 @@ CREATE TABLE eta_updates (
 
 -- ---------- PAYMENTS ----------
 CREATE TABLE payments (
-    id                  UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id            UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     method              payment_method NOT NULL,
     status              payment_status NOT NULL DEFAULT 'pending',
@@ -154,21 +154,21 @@ CREATE TABLE payments (
 );
 
 -- ---------- ROUTE DISTANCES ----------
--- Locally-stored distances from Livingstone — ETA calculation never
+-- Locally-stored distances from Livingstone â€” ETA calculation never
 -- depends on an internet mapping service. One row per destination stop.
 CREATE TABLE route_distances (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     stop_id         UUID NOT NULL REFERENCES stops(id) ON DELETE CASCADE UNIQUE,
     distance_km     NUMERIC(6,1) NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- ---------- LOCATION PINGS ----------
--- One row per GPS ping while an order is in progress — lets arrival time be
+-- One row per GPS ping while an order is in progress â€” lets arrival time be
 -- refined from proximity (distance-to-stop) rather than only the
 -- traveler's manually-entered ETA.
 CREATE TABLE location_pings (
-    id                      UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id                UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     latitude                DOUBLE PRECISION NOT NULL,
     longitude               DOUBLE PRECISION NOT NULL,
@@ -180,10 +180,10 @@ CREATE TABLE location_pings (
 );
 
 -- ---------- REPORTS ----------
--- "Report a problem" from either app — a traveler or vendor flagging an
+-- "Report a problem" from either app â€” a traveler or vendor flagging an
 -- issue for the admin team to review.
 CREATE TABLE reports (
-    id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     role        VARCHAR(10) NOT NULL,
     subject     VARCHAR(200) NOT NULL,
@@ -209,14 +209,14 @@ CREATE INDEX idx_route_distances_stop ON route_distances(stop_id);
 
 -- ---------- SEED: Livingstone - Lusaka route ----------
 -- Main stopping points along the corridor where travelers can order ahead.
--- Coordinates are approximate town centers — refine via the admin portal
+-- Coordinates are approximate town centers â€” refine via the admin portal
 -- once the GOOGLE MAPS PLACEHOLDER geocoding is wired in.
 DO $$
 DECLARE
     v_route_id UUID;
 BEGIN
     INSERT INTO routes (id, name, origin, destination)
-    VALUES (uuid_generate_v4(), 'Livingstone - Lusaka', 'Livingstone', 'Lusaka')
+    VALUES (gen_random_uuid(), 'Livingstone - Lusaka', 'Livingstone', 'Lusaka')
     RETURNING id INTO v_route_id;
 
     INSERT INTO stops (route_id, name, sequence_no, latitude, longitude) VALUES

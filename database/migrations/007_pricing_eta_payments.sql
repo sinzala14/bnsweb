@@ -37,10 +37,10 @@ BEGIN
     END IF;
 END $$;
 
--- Locally-stored route distances from Livingstone — the ETA calculation
+-- Locally-stored route distances from Livingstone â€” the ETA calculation
 -- never depends on an internet mapping service. One row per destination stop.
 CREATE TABLE IF NOT EXISTS route_distances (
-    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     stop_id         UUID NOT NULL REFERENCES stops(id) ON DELETE CASCADE UNIQUE,
     distance_km     NUMERIC(6,1) NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
