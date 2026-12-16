@@ -1,9 +1,9 @@
 <?php
 /**
- * Admin Console — Agent on Duty Configuration.
- * Admin sets the active Agent on Duty email that receives every order's
- * secret Approval Code via Resend. When this email is blank, customer web
- * ordering is automatically paused so no un-approvable orders can be placed.
+ * Admin Console — Agent on Duty & Employee Approval PINs.
+ * Every admin or agent who approves orders must have an Employee PIN set here.
+ * When they open a WhatsApp approval link, they simply enter their Employee PIN
+ * + the emailed Approval Code (no full login needed).
  */
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/auth.php';
@@ -32,32 +32,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ? 'Agent on Duty set to ' . $email . '. Customers can now place orders and approval codes will be emailed there.'
                 : 'Agent on Duty cleared. Customer web checkout is now paused until an agent email is set.';
         }
+    } elseif ($action === 'set_employee_pin') {
+        $userId = $_POST['user_id'] ?? '';
+        $pin    = trim($_POST['employee_pin'] ?? '');
+        if (!$userId || !preg_match('/^[0-9]{4,8}$/', $pin)) {
+            $flash = 'Employee PIN must be 4 to 8 digits.';
+            $flashIsError = true;
+        } else {
+            $pinHash = password_hash($pin, PASSWORD_BCRYPT);
+            $pdo->prepare("UPDATE users SET employee_pin_hash = ?, updated_at = now() WHERE id = ? AND role IN ('admin', 'agent')")
+                ->execute([$pinHash, $userId]);
+            $flash = 'Employee PIN updated successfully.';
+        }
     } elseif ($action === 'create_agent') {
         $fullName = trim($_POST['full_name'] ?? '');
         $email    = strtolower(trim($_POST['email'] ?? ''));
         $phone    = trim($_POST['phone'] ?? '');
         $password = $_POST['password'] ?? '';
+        $pin      = trim($_POST['employee_pin'] ?? '');
 
         if ($fullName === '' || $email === '' || $phone === '' || strlen($password) < 6) {
             $flash = 'Fill in name, email, phone, and password (min 6 characters).';
+            $flashIsError = true;
+        } elseif (!preg_match('/^[0-9]{4,8}$/', $pin)) {
+            $flash = 'Employee PIN is required (4 to 8 digits).';
             $flashIsError = true;
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $flash = 'Enter a valid email address.';
             $flashIsError = true;
         } else {
             try {
-                $hash = password_hash($password, PASSWORD_BCRYPT);
+                $hash    = password_hash($password, PASSWORD_BCRYPT);
+                $pinHash = password_hash($pin, PASSWORD_BCRYPT);
                 $stmt = $pdo->prepare(
-                    "INSERT INTO users (full_name, phone, email, password_hash, role, email_verified, email_verified_at)
-                     VALUES (?, ?, ?, ?, 'agent', true, now())
+                    "INSERT INTO users (full_name, phone, email, password_hash, employee_pin_hash, role, email_verified, email_verified_at)
+                     VALUES (?, ?, ?, ?, ?, 'agent', true, now())
                      ON CONFLICT (email) DO UPDATE
                      SET full_name = EXCLUDED.full_name,
                          password_hash = EXCLUDED.password_hash,
+                         employee_pin_hash = EXCLUDED.employee_pin_hash,
                          role = 'agent',
                          is_frozen = false,
                          email_verified = true"
                 );
-                $stmt->execute([$fullName, $phone, $email, $hash]);
+                $stmt->execute([$fullName, $phone, $email, $hash, $pinHash]);
 
                 if (!empty($_POST['set_on_duty'])) {
                     $pdo->prepare(
@@ -66,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()"
                     )->execute([$email, $_SESSION['admin_id']]);
                 }
-                $flash = 'Agent account ready for ' . $email . (!empty($_POST['set_on_duty']) ? ' and set as Agent on Duty!' : '.');
+                $flash = 'Agent account & Employee PIN ready for ' . $email . (!empty($_POST['set_on_duty']) ? ' (set as Agent on Duty)!' : '.');
             } catch (Exception $e) {
                 $flash = 'Could not save agent: ' . $e->getMessage();
                 $flashIsError = true;
@@ -80,15 +98,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $currentDutyEmail = trim((string) ($pdo->query("SELECT value FROM system_settings WHERE key = 'agent_on_duty_email'")->fetchColumn() ?: ''));
-$agents = $pdo->query("SELECT id, full_name, email, phone, is_frozen, created_at FROM users WHERE role IN ('agent', 'admin') ORDER BY role DESC, full_name ASC")->fetchAll();
+$agents = $pdo->query("SELECT id, full_name, email, phone, role, is_frozen, (employee_pin_hash IS NOT NULL) AS has_pin FROM users WHERE role IN ('agent', 'admin') ORDER BY role DESC, full_name ASC")->fetchAll();
 
 $pageTitle = 'Agent on Duty — BusNstay Admin';
 $active = 'agent_duty';
 include __DIR__ . '/includes/layout_top.php';
 ?>
-<div class="page-header"><h1>Agent on Duty</h1></div>
+<div class="page-header"><h1>Agent on Duty &amp; Employee PINs</h1></div>
 <p class="subtle" style="margin-bottom:20px;">
-  Every new web order emails its secret <strong>Approval Code</strong> to the Agent on Duty email below. If left blank, customer web checkout is automatically paused.
+  Every employee who approves orders via the WhatsApp link must have an <strong>Employee PIN</strong> (4–8 digits). Approval codes are emailed to the active Agent on Duty email below.
 </p>
 
 <?php if ($flash): ?>
@@ -127,46 +145,56 @@ include __DIR__ . '/includes/layout_top.php';
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0;font-size:16px;">Create / Update Agent Login Account</h2>
-  <p class="subtle" style="margin-bottom:14px;">Agents sign in at this same Admin Portal URL and only see <strong>Active Approvals</strong> (Approve Payments).</p>
+  <h2 style="margin-top:0;font-size:16px;">Add Approving Agent (with Employee PIN)</h2>
   <form method="post">
     <input type="hidden" name="action" value="create_agent">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
       <div class="form-row"><label>Full Name *</label><input type="text" name="full_name" required placeholder="e.g. Kelvin Phiri"></div>
-      <div class="form-row"><label>Email (Login &amp; Codes) *</label><input type="email" name="email" required placeholder="agent@boigrify.store"></div>
+      <div class="form-row"><label>Email *</label><input type="email" name="email" required placeholder="agent@boigrify.store"></div>
       <div class="form-row"><label>Phone *</label><input type="text" name="phone" required placeholder="0977000111"></div>
-      <div class="form-row"><label>Password *</label><input type="text" name="password" required minlength="6" placeholder="Min 6 characters"></div>
+      <div class="form-row"><label>Portal Password *</label><input type="text" name="password" required minlength="6" placeholder="Min 6 chars"></div>
+      <div class="form-row"><label>Employee PIN (4–8 digits) *</label><input type="text" name="employee_pin" required pattern="[0-9]{4,8}" inputmode="numeric" placeholder="e.g. 4829"></div>
     </div>
     <div class="form-row" style="flex-direction:row;align-items:center;gap:8px;">
       <input type="checkbox" name="set_on_duty" id="set_on_duty" value="1" checked style="width:auto;">
-      <label for="set_on_duty" style="margin:0;font-weight:500;">Immediately set this agent as Agent on Duty</label>
+      <label for="set_on_duty" style="margin:0;font-weight:500;">Immediately set as Agent on Duty</label>
     </div>
-    <button type="submit" class="btn">Create Agent Account</button>
+    <button type="submit" class="btn">Create Agent &amp; Set PIN</button>
   </form>
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0;font-size:16px;">Admins &amp; Agents (<?= count($agents) ?>)</h2>
+  <h2 style="margin-top:0;font-size:16px;">Approvers &amp; Employee PINs (<?= count($agents) ?>)</h2>
   <table>
-    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Duty Status</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Employee</th><th>Role</th><th>PIN Status</th><th>Update Employee PIN</th><th>Duty / Status</th></tr></thead>
     <tbody>
       <?php foreach ($agents as $ag): ?>
         <?php $isOnDuty = ($currentDutyEmail !== '' && strtolower((string) $ag['email']) === strtolower($currentDutyEmail)); ?>
         <tr>
-          <td><strong><?= htmlspecialchars($ag['full_name']) ?></strong><br><span class="subtle"><?= htmlspecialchars($ag['phone']) ?></span></td>
-          <td><?= htmlspecialchars($ag['email'] ?: '—') ?></td>
+          <td>
+            <strong><?= htmlspecialchars($ag['full_name']) ?></strong><br>
+            <span class="subtle"><?= htmlspecialchars($ag['email'] ?: $ag['phone']) ?></span>
+          </td>
           <td><span class="badge badge-<?= $ag['role'] === 'admin' ? 'confirmed' : 'preparing' ?>"><?= ucfirst($ag['role']) ?></span></td>
           <td>
-            <?php if ($isOnDuty): ?>
-              <span class="badge badge-picked_up">On Duty</span>
-            <?php elseif ($ag['is_frozen']): ?>
-              <span class="badge badge-cancelled">Frozen</span>
+            <?php if ($ag['has_pin']): ?>
+              <span class="badge badge-picked_up">PIN Set</span>
             <?php else: ?>
-              <span class="subtle">Off duty</span>
+              <span class="badge badge-cancelled">No PIN</span>
             <?php endif; ?>
           </td>
+          <td>
+            <form method="post" style="display:flex;gap:6px;align-items:center;">
+              <input type="hidden" name="action" value="set_employee_pin">
+              <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
+              <input type="text" name="employee_pin" pattern="[0-9]{4,8}" inputmode="numeric" placeholder="New 4–8 digit PIN" required style="width:130px;padding:6px 8px;font-size:12px;">
+              <button type="submit" class="btn btn-outline" style="padding:5px 10px;font-size:12px;">Save PIN</button>
+            </form>
+          </td>
           <td style="white-space:nowrap;">
-            <?php if (!empty($ag['email']) && !$isOnDuty && !$ag['is_frozen']): ?>
+            <?php if ($isOnDuty): ?>
+              <span class="badge badge-picked_up">On Duty</span>
+            <?php elseif (!empty($ag['email']) && !$ag['is_frozen']): ?>
               <form method="post" style="display:inline;">
                 <input type="hidden" name="action" value="set_duty_email">
                 <input type="hidden" name="agent_email" value="<?= htmlspecialchars($ag['email']) ?>">

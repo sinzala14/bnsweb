@@ -24,6 +24,7 @@ CREATE TABLE users (
     is_frozen       BOOLEAN NOT NULL DEFAULT false,   -- admin can freeze an account to block login
     email_verified  BOOLEAN NOT NULL DEFAULT false,
     email_verified_at TIMESTAMPTZ,
+    employee_pin_hash VARCHAR(255),
     firebase_device_token TEXT,        -- FIREBASE PLACEHOLDER: FCM token for push notifications
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
