@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web Ã¢â‚¬â€ Customer Sign In & Create Account.
+ * busNstay Ordering Web ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Customer Sign In & Create Account.
  * Sends a 6-digit email verification code via Resend on sign-up, and links
  * to reset_password.php for password recovery.
  */
@@ -95,9 +95,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay Ã¢â‚¬â€ Account</title>
+  <title>busNstay ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Account</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=5">
+  <link rel="stylesheet" href="assets/css/style.css?v=6">
 </head>
 <body>
   <header class="topbar">
@@ -169,11 +169,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           </div>
 
           <div class="form-row">
-            <label for="password">
+            <label for="reg_password">
               <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
               Password *
             </label>
-            <input type="password" id="password" name="password" required minlength="6" placeholder="Min 6 characters">
+            <div class="pwd-wrap">
+              <input type="password" id="reg_password" name="password" required minlength="6" placeholder="Min 6 characters">
+              <button type="button" class="pwd-toggle" onclick="togglePwd('reg_password', this)" aria-label="Show password">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
           </div>
 
           <button type="submit" class="btn" style="width:100%;font-size:15px;">
@@ -195,11 +200,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           </div>
 
           <div class="form-row">
-            <label for="password">
+            <label for="login_password">
               <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
               Password *
             </label>
-            <input type="password" id="password" name="password" required placeholder="Your password">
+            <div class="pwd-wrap">
+              <input type="password" id="login_password" name="password" required placeholder="Your password">
+              <button type="button" class="pwd-toggle" onclick="togglePwd('login_password', this)" aria-label="Show password">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
           </div>
 
           <div style="text-align:right;margin:-4px 0 14px;">
@@ -214,5 +224,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
     </div>
   </main>
+
+  <script>
+    function togglePwd(id, btn) {
+      const inp = document.getElementById(id);
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.classList.toggle('active', show);
+    }
+  </script>
 </body>
 </html>

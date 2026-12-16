@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web Ã¢â‚¬â€ Reset Password with 6-Digit Email Code (via Resend).
+ * busNstay Ordering Web â€” Reset Password with 6-Digit Email Code (via Resend).
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
@@ -19,20 +19,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $error = 'Enter a valid email address.';
         } else {
-            $stmt = $pdo->prepare('SELECT id, full_name, email, is_frozen FROM users WHERE LOWER(email) = ? LIMIT 1');
+            $stmt = $pdo->prepare('SELECT id, full_name, email, is_frozen FROM users WHERE TRIM(LOWER(email)) = ? LIMIT 1');
             $stmt->execute([$email]);
             $user = $stmt->fetch();
 
-            if ($user && empty($user['is_frozen'])) {
+            if (!$user) {
+                $error = 'No account found with that email address. Please check the spelling or create an account.';
+            } elseif (!empty($user['is_frozen']) && $user['is_frozen'] !== 'f') {
+                $error = 'This account is suspended. Contact BusNstay support.';
+            } else {
                 $sent = create_and_send_email_code($pdo, $user['id'], $user['email'], $user['full_name'], 'reset_password');
                 if (!$sent['ok']) {
-                    $error = 'Could not send reset email: ' . ($sent['error'] ?? 'Unknown error');
+                    $error = 'Could not send reset email: ' . ($sent['error'] ?? 'Unknown email error');
+                } else {
+                    $step = 'confirm';
+                    $info = 'A 6-digit reset code was sent to ' . $user['email'] . '. Check your inbox (and spam folder).';
                 }
-            }
-
-            if ($error === '') {
-                $step = 'confirm';
-                $info = 'If an account exists for ' . $email . ', a 6-digit reset code has been sent.';
             }
         }
     } elseif ($action === 'reset') {
@@ -49,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $codeRow = verify_email_code($pdo, $email, $code, 'reset_password');
             if (!$codeRow) {
-                $error = 'Invalid or expired reset code.';
+                $error = 'Invalid or expired reset code. Tap Resend Code to get a fresh one.';
             } else {
                 $pdo->beginTransaction();
                 try {
@@ -74,9 +76,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay Ã¢â‚¬â€ Reset Password</title>
+  <title>busNstay â€” Reset Password</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=5">
+  <link rel="stylesheet" href="assets/css/style.css?v=6">
 </head>
 <body>
   <header class="topbar">
@@ -142,12 +144,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <div class="form-row">
             <label for="password">New Password *</label>
-            <input type="password" id="password" name="password" required minlength="6" placeholder="Min 6 characters">
+            <div class="pwd-wrap">
+              <input type="password" id="password" name="password" required minlength="6" placeholder="Min 6 characters">
+              <button type="button" class="pwd-toggle" onclick="togglePwd('password', this)" aria-label="Show password">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
           </div>
 
           <div class="form-row">
             <label for="confirm_password">Confirm Password *</label>
-            <input type="password" id="confirm_password" name="confirm_password" required minlength="6" placeholder="Re-enter password">
+            <div class="pwd-wrap">
+              <input type="password" id="confirm_password" name="confirm_password" required minlength="6" placeholder="Re-enter password">
+              <button type="button" class="pwd-toggle" onclick="togglePwd('confirm_password', this)" aria-label="Show password">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
           </div>
 
           <button type="submit" class="btn" style="width:100%;font-size:15px;">
@@ -164,5 +176,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
     </div>
   </main>
+
+  <script>
+    function togglePwd(id, btn) {
+      const inp = document.getElementById(id);
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.classList.toggle('active', show);
+    }
+  </script>
 </body>
 </html>

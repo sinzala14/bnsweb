@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web Ã¢â‚¬â€ Mobile-First Checkout.
+ * busNstay Ordering Web ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Mobile-First Checkout.
  * Requires a customer account to complete checkout so orders are tied to
  * a verified user and trackable across any device.
  */
@@ -26,7 +26,7 @@ $defaultDeparture = date('Y-m-d\TH:i');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     if ($agentDutyEmail === '') {
-        $error = 'Ordering is currently paused â€” no agent is on duty right now.';
+        $error = 'Ordering is currently paused Ã¢â‚¬â€ no agent is on duty right now.';
     } elseif (!$user) {
         header('Location: auth.php?mode=register&next=checkout.php');
         exit;
@@ -154,8 +154,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             }
 
             $histNote = $checkoutType === 'whatsapp'
-                ? 'Web order placed via WhatsApp Ã¢â‚¬â€ awaiting admin payment verification'
-                : 'Web order placed via Mobile Money Ã¢â‚¬â€ awaiting admin payment verification';
+                ? 'Web order placed via WhatsApp ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â awaiting admin payment verification'
+                : 'Web order placed via Mobile Money ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â awaiting admin payment verification';
 
             $pdo->prepare(
                 "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -213,9 +213,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay Ã¢â‚¬â€ Checkout</title>
+  <title>busNstay ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Checkout</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=5">
+  <link rel="stylesheet" href="assets/css/style.css?v=6">
 </head>
 <body>
   <header class="topbar">

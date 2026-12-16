@@ -5,5 +5,7 @@ backend/.env
 Thumbs.db
 uploads/menu/*
 !uploads/menu/.gitkeep
+uploads/docs/*
+!uploads/docs/.gitkeep
 FIREBASE KEYS/
 *firebase-adminsdk*.json

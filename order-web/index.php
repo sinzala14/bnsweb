@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Mobile-First Storefront.
+ * busNstay Ordering Web ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Mobile-First Storefront.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
@@ -76,9 +76,9 @@ $user = customer_user();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Orders</title>
+  <title>busNstay ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Orders</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=5">
+  <link rel="stylesheet" href="assets/css/style.css?v=6">
 </head>
 <body>
   <header class="topbar">
@@ -196,7 +196,10 @@ $user = customer_user();
                 <img src="<?= h($img) ?>" alt="<?= h($item['name']) ?>" loading="lazy">
               <?php else: ?>
                 <div class="menu-placeholder">
-                  <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M3 2v7c0 1.7 1.3 3 3 3h1v10M7 2v7M17 2v20M17 2c2.2 0 4 1.8 4 4v5h-4"/></svg>
+                  <div class="menu-placeholder-icon">
+                    <svg class="ico" viewBox="0 0 24 24"><path d="M3 2v7c0 1.7 1.3 3 3 3h1v10M7 2v7M17 2v20M17 2c2.2 0 4 1.8 4 4v5h-4"/></svg>
+                  </div>
+                  <span class="menu-placeholder-label"><?= $item['category'] === 'drink' ? 'Cold Drink' : 'Fresh Meal' ?></span>
                 </div>
               <?php endif; ?>
               <span class="cat-chip special">Special</span>
@@ -250,7 +253,10 @@ $user = customer_user();
                   <img src="<?= h($img) ?>" alt="<?= h($item['name']) ?>" loading="lazy">
                 <?php else: ?>
                   <div class="menu-placeholder">
-                    <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M3 2v7c0 1.7 1.3 3 3 3h1v10M7 2v7M17 2v20M17 2c2.2 0 4 1.8 4 4v5h-4"/></svg>
+                    <div class="menu-placeholder-icon">
+                      <svg class="ico" viewBox="0 0 24 24"><path d="M3 2v7c0 1.7 1.3 3 3 3h1v10M7 2v7M17 2v20M17 2c2.2 0 4 1.8 4 4v5h-4"/></svg>
+                    </div>
+                    <span class="menu-placeholder-label"><?= $item['category'] === 'drink' ? 'Cold Drink' : 'Fresh Meal' ?></span>
                   </div>
                 <?php endif; ?>
                 <span class="cat-chip"><?= h($item['category']) ?></span>
@@ -276,6 +282,14 @@ $user = customer_user();
         <a href="index.php" class="btn">Reset Filters</a>
       </div>
     <?php endif; ?>
+
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:20px;background:linear-gradient(135deg,#0B2545 0%,#153B6E 100%);color:#fff;border:none;">
+      <div>
+        <div style="font-weight:800;font-size:15px;">Own a restaurant?</div>
+        <div style="font-size:12px;color:#BFDBFE;">Register your kitchen &amp; receive live bus orders.</div>
+      </div>
+      <a href="register_restaurant.php" class="btn btn-sm">Register Restaurant &rarr;</a>
+    </div>
   </main>
 
   <div class="sticky-cart <?= $cart['count'] > 0 ? 'visible' : '' ?>" id="stickyCart">

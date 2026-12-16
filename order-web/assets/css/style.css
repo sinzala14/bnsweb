@@ -542,7 +542,7 @@ svg.ico-lg { width: 24px; height: 24px; }
 
 .menu-thumb {
   aspect-ratio: 4 / 3;
-  background: linear-gradient(135deg, #EEF4FF, #DCE8FF);
+  background: linear-gradient(145deg, #0B2545 0%, #163E73 55%, #1E4E8C 100%);
   position: relative;
   overflow: hidden;
   display: flex;
@@ -563,8 +563,68 @@ svg.ico-lg { width: 24px; height: 24px; }
 }
 
 .menu-placeholder {
-  color: var(--blue);
-  opacity: 0.3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 80% 20%, rgba(249, 115, 22, 0.28), transparent 55%),
+    linear-gradient(145deg, #0B2545 0%, #153B6E 100%);
+  color: var(--white);
+}
+
+.menu-placeholder-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: rgba(249, 115, 22, 0.2);
+  border: 1px solid rgba(249, 115, 22, 0.45);
+  color: #FDBA74;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu-placeholder-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #BFDBFE;
+}
+
+.pwd-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pwd-wrap input {
+  padding-right: 46px !important;
+}
+
+.pwd-toggle {
+  position: absolute;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.pwd-toggle:hover,
+.pwd-toggle.active {
+  color: var(--orange);
+  background: var(--orange-soft);
 }
 
 .cat-chip {

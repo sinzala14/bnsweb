@@ -67,6 +67,8 @@ CREATE TABLE restaurants (
     logo_url        TEXT,
     login_code      VARCHAR(16) UNIQUE,
     firebase_device_token TEXT,
+    business_doc_url TEXT,
+    owner_id_doc_url TEXT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
