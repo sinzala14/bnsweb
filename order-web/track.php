@@ -1,0 +1,185 @@
+<?php
+/**
+ * busNstay Ordering Web — Mobile-First Live Order Tracker.
+ */
+require_once __DIR__ . '/includes/bootstrap.php';
+
+$query = trim($_GET['order_id'] ?? $_GET['ref'] ?? '');
+$cleanQuery = ltrim($query, '#');
+$order = null;
+$items = [];
+$notFound = false;
+
+if ($cleanQuery !== '') {
+    $pdo = order_db();
+    if (preg_match('/^[0-9a-f-]{36}$/i', $cleanQuery)) {
+        $stmt = $pdo->prepare(
+            "SELECT o.id, o.status, o.bus_name, o.estimated_arrival, o.total_amount,
+                    o.approved_at, o.created_at,
+                    r.name AS restaurant_name, s.name AS stop_name,
+                    p.status AS payment_status
+             FROM orders o
+             JOIN restaurants r ON r.id = o.restaurant_id
+             JOIN stops s ON s.id = o.stop_id
+             LEFT JOIN payments p ON p.order_id = o.id
+             WHERE o.id = ?
+             LIMIT 1"
+        );
+        $stmt->execute([$cleanQuery]);
+    } else {
+        $stmt = $pdo->prepare(
+            "SELECT o.id, o.status, o.bus_name, o.estimated_arrival, o.total_amount,
+                    o.approved_at, o.created_at,
+                    r.name AS restaurant_name, s.name AS stop_name,
+                    p.status AS payment_status
+             FROM orders o
+             JOIN restaurants r ON r.id = o.restaurant_id
+             JOIN stops s ON s.id = o.stop_id
+             LEFT JOIN payments p ON p.order_id = o.id
+             WHERE UPPER(LEFT(o.id::text, 8)) = UPPER(?)
+             ORDER BY o.created_at DESC
+             LIMIT 1"
+        );
+        $stmt->execute([$cleanQuery]);
+    }
+
+    $order = $stmt->fetch();
+    if ($order) {
+        $iStmt = $pdo->prepare('SELECT item_name, quantity, line_total FROM order_items WHERE order_id = ?');
+        $iStmt->execute([$order['id']]);
+        $items = $iStmt->fetchAll();
+    } else {
+        $notFound = true;
+    }
+}
+
+$steps = [
+    'placed'    => 'Pending',
+    'confirmed' => 'Approved',
+    'preparing' => 'Cooking',
+    'ready'     => 'Ready',
+    'picked_up' => 'Picked Up',
+];
+$stepKeys = array_keys($steps);
+$currentIndex = $order ? array_search($order['status'], $stepKeys, true) : false;
+$orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>busNstay — Track</title>
+  <link rel="icon" type="image/jpeg" href="/assets/img/busnstay-logo.jpg">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/index.php" class="brand-stack">
+        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-sub">Track</span>
+      </a>
+      <div class="nav-actions">
+        <a href="/index.php" class="icon-btn">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+          <span>Orders</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:640px;margin-top:16px;">
+    <div class="card">
+      <form method="get" style="display:flex;gap:8px;">
+        <div class="search-wrap">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="text" name="ref" value="<?= h($cleanQuery) ?>" placeholder="Order Ref (e.g. A1B2C3D4)" required style="border:1px solid var(--line);text-transform:uppercase;">
+        </div>
+        <button type="submit" class="btn">Track</button>
+      </form>
+    </div>
+
+    <?php if ($notFound): ?>
+      <div class="error-box">Order <strong><?= h($query) ?></strong> not found.</div>
+    <?php endif; ?>
+
+    <?php if ($order): ?>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <h2 style="font-size:22px;color:var(--blue-dark);"><?= h($orderRef) ?></h2>
+            <div class="subtle" style="text-transform:capitalize;"><?= h($order['restaurant_name']) ?> &middot; <?= h($order['stop_name']) ?></div>
+          </div>
+          <div style="text-align:right;">
+            <span class="status-pill <?= in_array($order['status'], ['confirmed', 'preparing', 'ready', 'picked_up'], true) ? 'ok' : '' ?>">
+              <?= h(ucfirst(str_replace('_', ' ', $order['status']))) ?>
+            </span>
+            <div class="subtle" style="margin-top:4px;">ETA <?= date('H:i', strtotime($order['estimated_arrival'])) ?></div>
+          </div>
+        </div>
+
+        <?php if (in_array($order['status'], ['cancelled', 'refunded'], true)): ?>
+          <div class="error-box" style="margin-top:14px;">Order <?= h($order['status']) ?>.</div>
+        <?php else: ?>
+          <div class="stepper">
+            <?php foreach ($stepKeys as $idx => $key): ?>
+              <?php
+                $cls = '';
+                if ($currentIndex !== false) {
+                    if ($idx < $currentIndex) $cls = 'done';
+                    elseif ($idx === $currentIndex) $cls = 'current';
+                }
+              ?>
+              <div class="step-item <?= $cls ?>">
+                <svg class="ico ico-sm" viewBox="0 0 24 24">
+                  <?php if ($cls === 'done'): ?>
+                    <path d="M20 6L9 17l-5-5"/>
+                  <?php else: ?>
+                    <circle cx="12" cy="12" r="8"/>
+                  <?php endif; ?>
+                </svg>
+                <span><?= h($steps[$key]) ?></span>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($order['status'] === 'placed'): ?>
+          <a href="/order_confirmation.php?order_id=<?= h($order['id']) ?>" class="btn btn-whatsapp" style="width:100%;margin-bottom:12px;">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20l1.2-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+            WhatsApp / Payment
+          </a>
+        <?php endif; ?>
+
+        <?php foreach ($items as $it): ?>
+          <div class="summary-row" style="border-bottom:1px solid var(--line);">
+            <span><?= (int) $it['quantity'] ?>&times; <span style="text-transform:capitalize;"><?= h($it['item_name']) ?></span></span>
+            <span>K<?= number_format((float) $it['line_total'], 2) ?></span>
+          </div>
+        <?php endforeach; ?>
+        <div class="summary-row total">
+          <span>Total</span>
+          <span style="color:var(--orange);">K<?= number_format((float) $order['total_amount'], 2) ?></span>
+        </div>
+      </div>
+
+      <script>
+        const currentStatus = <?= json_encode($order['status']) ?>;
+        const orderId = <?= json_encode($order['id']) ?>;
+        if (!['picked_up', 'cancelled', 'refunded'].includes(currentStatus)) {
+          setInterval(async () => {
+            try {
+              const res = await fetch('/api/order_status.php?order_id=' + encodeURIComponent(orderId));
+              const data = await res.json();
+              if (data.success && data.order && data.order.status !== currentStatus) {
+                window.location.reload();
+              }
+            } catch (e) {}
+          }, 10000);
+        }
+      </script>
+    <?php endif; ?>
+  </main>
+</body>
+</html>

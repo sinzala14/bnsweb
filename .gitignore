@@ -1,0 +1,7 @@
+backend/.env
+.env
+*.log
+.DS_Store
+Thumbs.db
+uploads/menu/*
+!uploads/menu/.gitkeep

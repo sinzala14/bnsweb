@@ -1,0 +1,5 @@
+<?php
+require_once __DIR__ . '/includes/auth.php'; vendor_page_login(); $pdo=admin_db();
+$stmt=$pdo->prepare("SELECT r.*,s.name AS stop_name FROM restaurants r JOIN stops s ON s.id=r.stop_id WHERE r.id=? AND r.owner_user_id=?"); $stmt->execute([$_SESSION['restaurant_id'],$_SESSION['vendor_id']]); $r=$stmt->fetch();
+if(!$r){http_response_code(404);exit('Restaurant not found');}
+ob_start(); ?><div class="vendor-card"><h1><?= htmlspecialchars($r['name']) ?></h1><p>Stop: <?= htmlspecialchars($r['stop_name']) ?></p><p>Approval: <strong><?= htmlspecialchars(ucfirst($r['approval_status'])) ?></strong></p><?php if($r['approval_status']==='pending'): ?><p>Your restaurant is under review. You can prepare menu submissions while you wait.</p><?php elseif($r['approval_status']==='rejected'): ?><p>Review note: <?= htmlspecialchars($r['rejection_reason'] ?: 'Please contact BusNstay support.') ?></p><?php endif; ?><p><a class="btn" href="/restaurant-portal/menu.php">Submit a menu item</a></p></div><?php vendor_page_shell('Dashboard',ob_get_clean());

@@ -1,0 +1,397 @@
+<?php
+/**
+ * busNstay Ordering Web — Mobile-First Checkout.
+ */
+require_once __DIR__ . '/includes/bootstrap.php';
+
+$pdo = order_db();
+$cart = cart_summary();
+$error = '';
+
+$stopDistanceKm = null;
+if (!empty($cart['stop_id'])) {
+    $dStmt = $pdo->prepare('SELECT distance_km FROM route_distances WHERE stop_id = ?');
+    $dStmt->execute([$cart['stop_id']]);
+    $val = $dStmt->fetchColumn();
+    if ($val !== false) {
+        $stopDistanceKm = (float) $val;
+    }
+}
+
+$defaultDeparture = date('Y-m-d\TH:i');
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
+    $fullName      = trim($_POST['full_name'] ?? '');
+    $phone         = trim($_POST['phone'] ?? '');
+    $email         = trim($_POST['email'] ?? '');
+    $busName       = trim($_POST['bus_name'] ?? '');
+    $departureRaw  = trim($_POST['departure_time'] ?? '');
+    $notes         = trim($_POST['special_instructions'] ?? '');
+    $checkoutType  = $_POST['checkout_type'] ?? 'whatsapp';
+    $momoNetwork   = $_POST['momo_network'] ?? 'mtn_momo';
+    $paymentPhone  = trim($_POST['payment_phone'] ?? '');
+
+    if ($fullName === '' || $phone === '' || $busName === '' || $departureRaw === '') {
+        $error = 'Fill in name, phone, bus, and departure time.';
+    } elseif ($checkoutType === 'mobile_money' && $paymentPhone === '') {
+        $error = 'Enter your Mobile Money phone number.';
+    } else {
+        try {
+            $departureTime = new DateTimeImmutable($departureRaw);
+        } catch (Exception $e) {
+            $error = 'Enter a valid departure time.';
+        }
+    }
+
+    if ($error === '') {
+        $pdo->beginTransaction();
+        try {
+            $restaurantId = $cart['restaurant_id'];
+            $stopId       = $cart['stop_id'];
+
+            $restStmt = $pdo->prepare(
+                "SELECT id, name, station_location, stop_id
+                 FROM restaurants
+                 WHERE id = ? AND approval_status = 'approved' AND is_open = true"
+            );
+            $restStmt->execute([$restaurantId]);
+            $restaurant = $restStmt->fetch();
+            if (!$restaurant) {
+                throw new Exception('Restaurant is closed.');
+            }
+
+            $subtotal = 0.0;
+            $lineItems = [];
+            $summaryParts = [];
+            foreach ($cart['items'] as $ci) {
+                $mStmt = $pdo->prepare(
+                    "SELECT id, name, price
+                     FROM menu_items
+                     WHERE id = ? AND restaurant_id = ? AND approval_status = 'approved' AND is_available = true"
+                );
+                $mStmt->execute([$ci['id'], $restaurantId]);
+                $menuItem = $mStmt->fetch();
+                if (!$menuItem) {
+                    throw new Exception('An item in your cart is unavailable.');
+                }
+                $qty = max(1, (int) $ci['qty']);
+                $lineTotal = round((float) $menuItem['price'] * $qty, 2);
+                $subtotal += $lineTotal;
+                $lineItems[] = [$menuItem['id'], $menuItem['name'], $menuItem['price'], $qty, $lineTotal];
+                $summaryParts[] = "{$qty} x {$menuItem['name']}";
+            }
+
+            $fee = FeeCalculator::calculate((int) $restaurant['station_location']);
+            $grandTotal = FeeCalculator::grandTotal($subtotal, $fee['amount']);
+            $commission = round($subtotal * (PLATFORM_COMMISSION_PERCENT / 100), 2);
+            $orderSummary = implode(', ', $summaryParts);
+
+            if ($stopDistanceKm !== null && $stopDistanceKm > 0) {
+                $estimatedArrival = EtaCalculator::estimateArrival($departureTime, $stopDistanceKm);
+            } else {
+                $estimatedArrival = $departureTime->modify('+45 minutes');
+            }
+
+            $travelerId   = find_or_create_web_traveler($pdo, $fullName, $phone, $email ?: null);
+            $approvalCode = generate_approval_code($pdo);
+
+            if ($checkoutType === 'mobile_money') {
+                $paymentMethod  = in_array($momoNetwork, ['mtn_momo', 'airtel_money'], true) ? $momoNetwork : 'mtn_momo';
+                $paymentChannel = $paymentMethod;
+            } else {
+                $paymentMethod  = 'whatsapp';
+                $paymentChannel = 'whatsapp';
+            }
+
+            $orderStmt = $pdo->prepare(
+                "INSERT INTO orders (
+                    traveler_id, restaurant_id, stop_id, status,
+                    bus_name, order_summary, customer_time_track, estimated_arrival, eta_source,
+                    subtotal, fee_type, fee_amount, total_amount, commission_amount,
+                    special_instructions, approval_code, payment_channel
+                 ) VALUES (
+                    ?, ?, ?, 'placed',
+                    ?, ?, ?, ?, 'distance_table',
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?
+                 ) RETURNING id"
+            );
+            $orderStmt->execute([
+                $travelerId,
+                $restaurantId,
+                $stopId,
+                $busName,
+                $orderSummary,
+                $departureTime->format(DateTimeInterface::ATOM),
+                $estimatedArrival->format(DateTimeInterface::ATOM),
+                $subtotal,
+                $fee['type'],
+                $fee['amount'],
+                $grandTotal,
+                $commission,
+                $notes ?: null,
+                $approvalCode,
+                $paymentChannel,
+            ]);
+            $orderId = (string) $orderStmt->fetchColumn();
+
+            $itemStmt = $pdo->prepare(
+                'INSERT INTO order_items (order_id, menu_item_id, item_name, unit_price, quantity, line_total)
+                 VALUES (?, ?, ?, ?, ?, ?)'
+            );
+            foreach ($lineItems as $li) {
+                $itemStmt->execute([$orderId, ...$li]);
+            }
+
+            $histNote = $checkoutType === 'whatsapp'
+                ? 'Web order placed via WhatsApp — awaiting admin payment verification'
+                : 'Web order placed via Mobile Money — awaiting admin payment verification';
+
+            $pdo->prepare(
+                "INSERT INTO order_status_history (order_id, status, changed_by, note)
+                 VALUES (?, 'placed', ?, ?)"
+            )->execute([$orderId, $travelerId, $histNote]);
+
+            $txRef = 'web-' . substr($orderId, 0, 8);
+            $payload = [
+                'source'        => 'order_web',
+                'checkout_type' => $checkoutType,
+                'payment_phone' => $paymentPhone ?: $phone,
+                'whatsapp_to'   => WHATSAPP_ORDER_NUMBER,
+            ];
+            $pdo->prepare(
+                "INSERT INTO payments (order_id, method, status, amount, provider_reference, payload_raw)
+                 VALUES (?, ?, 'pending', ?, ?, ?)"
+            )->execute([$orderId, $paymentMethod, $grandTotal, $txRef, json_encode($payload)]);
+
+            $pdo->commit();
+            cart_clear();
+
+            header('Location: /order_confirmation.php?order_id=' . rawurlencode($orderId));
+            exit;
+        } catch (Exception $e) {
+            $pdo->rollBack();
+            $error = $e->getMessage();
+        }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>busNstay — Checkout</title>
+  <link rel="icon" type="image/jpeg" href="/assets/img/busnstay-logo.jpg">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/index.php" class="brand-stack">
+        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-sub">Checkout</span>
+      </a>
+      <div class="nav-actions">
+        <a href="/index.php" class="icon-btn">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+          <span>Menu</span>
+        </a>
+        <a href="/track.php" class="icon-btn" title="Track">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <?php if (empty($cart['items'])): ?>
+      <div class="card" style="text-align:center;margin-top:24px;padding:38px 18px;">
+        <svg class="ico ico-lg" style="color:var(--orange);margin-bottom:8px;" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg>
+        <h3 style="margin-bottom:14px;">Cart is empty</h3>
+        <a href="/index.php" class="btn">Browse Food</a>
+      </div>
+    <?php else: ?>
+      <div class="checkout-grid">
+        <aside class="card" style="order:-1;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 style="text-transform:capitalize;"><?= h($cart['restaurant_name']) ?></h3>
+            <span class="subtle" style="display:inline-flex;align-items:center;gap:4px;">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
+              <?= h($cart['stop_name']) ?>
+            </span>
+          </div>
+
+          <?php foreach ($cart['items'] as $item): ?>
+            <div class="summary-row" style="border-bottom:1px solid var(--line);">
+              <div>
+                <div style="font-weight:600;text-transform:capitalize;"><?= h($item['name']) ?></div>
+                <div class="subtle">K<?= number_format((float) $item['price'], 2) ?></div>
+              </div>
+              <div class="qty-ctrl">
+                <button type="button" class="qty-btn" onclick="updateQty('<?= h($item['id']) ?>', <?= (int) $item['qty'] - 1 ?>)">-</button>
+                <span><?= (int) $item['qty'] ?></span>
+                <button type="button" class="qty-btn" onclick="updateQty('<?= h($item['id']) ?>', <?= (int) $item['qty'] + 1 ?>)">+</button>
+              </div>
+            </div>
+          <?php endforeach; ?>
+
+          <div style="margin-top:8px;">
+            <div class="summary-row">
+              <span class="subtle">Subtotal</span>
+              <span>K<?= number_format((float) $cart['subtotal'], 2) ?></span>
+            </div>
+            <div class="summary-row">
+              <span class="subtle">Delivery</span>
+              <span>K<?= number_format((float) $cart['delivery_fee'], 2) ?></span>
+            </div>
+            <div class="summary-row total">
+              <span>Total</span>
+              <span style="color:var(--orange);">K<?= number_format((float) $cart['grand_total'], 2) ?></span>
+            </div>
+          </div>
+        </aside>
+
+        <div>
+          <form method="post" class="card" id="checkoutForm">
+            <?php if ($error): ?>
+              <div class="error-box"><?= h($error) ?></div>
+            <?php endif; ?>
+
+            <div class="form-grid">
+              <div class="form-row">
+                <label for="full_name">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+                  Name *
+                </label>
+                <input type="text" id="full_name" name="full_name" required placeholder="Full name" value="<?= h($_POST['full_name'] ?? '') ?>">
+              </div>
+              <div class="form-row">
+                <label for="phone">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3 5.2 2 2 0 0 1 5 3h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.4 2.1L9 11a16 16 0 0 0 4 4l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9z"/></svg>
+                  Phone *
+                </label>
+                <input type="tel" id="phone" name="phone" required placeholder="0977123456" value="<?= h($_POST['phone'] ?? '') ?>">
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-row">
+                <label for="bus_name">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M3 10h18M7 18v2M17 18v2"/></svg>
+                  Bus *
+                </label>
+                <input type="text" id="bus_name" name="bus_name" required placeholder="Mazhandu / Power Tools" value="<?= h($_POST['bus_name'] ?? '') ?>">
+              </div>
+              <div class="form-row">
+                <label for="departure_time">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                  Departure *
+                </label>
+                <input type="datetime-local" id="departure_time" name="departure_time" required value="<?= h($_POST['departure_time'] ?? $defaultDeparture) ?>" onchange="updateEtaPreview()">
+              </div>
+            </div>
+
+            <div class="info-box" style="justify-content:space-between;">
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                ETA (<?= h($cart['stop_name']) ?>)
+              </span>
+              <strong id="etaPreviewText">...</strong>
+            </div>
+
+            <div class="form-row">
+              <label for="special_instructions">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                Note (optional)
+              </label>
+              <input type="text" id="special_instructions" name="special_instructions" placeholder="Seat #, no chili..." value="<?= h($_POST['special_instructions'] ?? '') ?>">
+            </div>
+
+            <div class="payment-options">
+              <label class="pay-option whatsapp <?= ($_POST['checkout_type'] ?? 'whatsapp') === 'whatsapp' ? 'selected' : '' ?>" id="optWhatsapp" onclick="selectCheckout('whatsapp')">
+                <input type="radio" name="checkout_type" value="whatsapp" <?= ($_POST['checkout_type'] ?? 'whatsapp') === 'whatsapp' ? 'checked' : '' ?>>
+                <div class="pay-title">
+                  <svg class="ico" style="color:var(--green);" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20l1.2-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+                  WhatsApp
+                </div>
+                <div class="pay-sub"><?= h(WHATSAPP_ORDER_NUMBER) ?></div>
+              </label>
+
+              <label class="pay-option <?= ($_POST['checkout_type'] ?? '') === 'mobile_money' ? 'selected' : '' ?>" id="optMomo" onclick="selectCheckout('mobile_money')">
+                <input type="radio" name="checkout_type" value="mobile_money" <?= ($_POST['checkout_type'] ?? '') === 'mobile_money' ? 'checked' : '' ?>>
+                <div class="pay-title">
+                  <svg class="ico" style="color:var(--orange);" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+                  Mobile Money
+                </div>
+                <div class="pay-sub">MTN / Airtel</div>
+              </label>
+            </div>
+
+            <div id="momoFields" style="display: <?= ($_POST['checkout_type'] ?? 'whatsapp') === 'mobile_money' ? 'block' : 'none' ?>;">
+              <div class="form-grid">
+                <div class="form-row">
+                  <label for="momo_network">Network</label>
+                  <select id="momo_network" name="momo_network">
+                    <option value="mtn_momo" <?= ($_POST['momo_network'] ?? '') === 'mtn_momo' ? 'selected' : '' ?>>MTN MoMo</option>
+                    <option value="airtel_money" <?= ($_POST['momo_network'] ?? '') === 'airtel_money' ? 'selected' : '' ?>>Airtel Money</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label for="payment_phone">MoMo Number *</label>
+                  <input type="tel" id="payment_phone" name="payment_phone" placeholder="0966123456" value="<?= h($_POST['payment_phone'] ?? '') ?>">
+                </div>
+              </div>
+              <div class="info-box orange">
+                <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span>Pay <strong>K<?= number_format((float) $cart['grand_total'], 2) ?></strong> to <strong><?= h(ADMIN_MOMO_NUMBER) ?></strong></span>
+              </div>
+            </div>
+
+            <button type="submit" class="btn" style="width:100%;font-size:15px;">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
+              Place Order &middot; K<?= number_format((float) $cart['grand_total'], 2) ?>
+            </button>
+          </form>
+        </div>
+      </div>
+    <?php endif; ?>
+  </main>
+
+  <script>
+    const stopDistanceKm = <?= $stopDistanceKm !== null ? json_encode($stopDistanceKm) : 'null' ?>;
+
+    function selectCheckout(type) {
+      document.getElementById('optWhatsapp').classList.toggle('selected', type === 'whatsapp');
+      document.getElementById('optMomo').classList.toggle('selected', type === 'mobile_money');
+      document.getElementById('momoFields').style.display = type === 'mobile_money' ? 'block' : 'none';
+      document.querySelector('input[name="checkout_type"][value="' + type + '"]').checked = true;
+    }
+
+    function updateEtaPreview() {
+      const val = document.getElementById('departure_time')?.value;
+      const out = document.getElementById('etaPreviewText');
+      if (!val || !out) return;
+      const dep = new Date(val);
+      if (isNaN(dep.getTime())) return;
+      const addMs = (stopDistanceKm && stopDistanceKm > 0)
+        ? Math.round((stopDistanceKm / 100) * 3600 * 1000)
+        : 45 * 60 * 1000;
+      const eta = new Date(dep.getTime() + addMs);
+      out.textContent = eta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' +
+                        eta.toLocaleDateString([], { day: '2-digit', month: 'short' });
+    }
+
+    async function updateQty(menuItemId, newQty) {
+      await fetch('/api/cart.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update', menu_item_id: menuItemId, qty: newQty })
+      });
+      window.location.reload();
+    }
+
+    updateEtaPreview();
+  </script>
+</body>
+</html>
