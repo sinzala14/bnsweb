@@ -8,4 +8,5 @@ uploads/menu/*
 uploads/docs/*
 !uploads/docs/.gitkeep
 FIREBASE KEYS/
+backend/secrets/
 *firebase-adminsdk*.json

@@ -27,11 +27,12 @@ function _fcm_resolve_service_account(): ?array {
     if ($configured && $configured !== '/path/to/firebase-service-account.json') {
         $candidates[] = $configured;
     }
-    // Also check project-local FIREBASE KEYS folder (gitignored)
-    $keyDir = realpath(__DIR__ . '/../../FIREBASE KEYS');
-    if ($keyDir && is_dir($keyDir)) {
-        foreach (glob($keyDir . '/*firebase-adminsdk*.json') ?: [] as $f) {
-            $candidates[] = $f;
+    // Also check backend/secrets and project-local FIREBASE KEYS folders (both gitignored)
+    foreach ([realpath(__DIR__ . '/../secrets'), realpath(__DIR__ . '/../../FIREBASE KEYS')] as $keyDir) {
+        if ($keyDir && is_dir($keyDir)) {
+            foreach (glob($keyDir . '/*firebase-adminsdk*.json') ?: [] as $f) {
+                $candidates[] = $f;
+            }
         }
     }
 
