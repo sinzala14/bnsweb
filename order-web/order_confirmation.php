@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web â€” Mobile-First Order Confirmation.
+ * busNstay Ordering Web Ã¢â‚¬â€ Mobile-First Order Confirmation.
  * Approval code is strictly hidden from customers.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
@@ -52,7 +52,7 @@ $isApproved = ($order['status'] !== 'placed' && $order['payment_status'] === 'he
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay â€” Order <?= h($orderRef) ?></title>
+  <title>busNstay Ã¢â‚¬â€ Order <?= h($orderRef) ?></title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>

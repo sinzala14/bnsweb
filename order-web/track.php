@@ -1,9 +1,11 @@
 <?php
 /**
- * busNstay Ordering Web â€” Mobile-First Live Order Tracker.
+ * busNstay Ordering Web â€” Mobile-First Live Order Tracker & Cross-Device My Orders.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
+$pdo = order_db();
+$user = customer_user();
 $query = trim($_GET['order_id'] ?? $_GET['ref'] ?? '');
 $cleanQuery = ltrim($query, '#');
 $order = null;
@@ -11,7 +13,6 @@ $items = [];
 $notFound = false;
 
 if ($cleanQuery !== '') {
-    $pdo = order_db();
     if (preg_match('/^[0-9a-f-]{36}$/i', $cleanQuery)) {
         $stmt = $pdo->prepare(
             "SELECT o.id, o.status, o.bus_name, o.estimated_arrival, o.total_amount,
@@ -53,6 +54,22 @@ if ($cleanQuery !== '') {
     }
 }
 
+$myOrders = [];
+if ($user) {
+    $mStmt = $pdo->prepare(
+        "SELECT o.id, o.status, o.total_amount, o.estimated_arrival, o.created_at,
+                r.name AS restaurant_name, s.name AS stop_name
+         FROM orders o
+         JOIN restaurants r ON r.id = o.restaurant_id
+         JOIN stops s ON s.id = o.stop_id
+         WHERE o.traveler_id = ?
+         ORDER BY o.created_at DESC
+         LIMIT 20"
+    );
+    $mStmt->execute([$user['id']]);
+    $myOrders = $mStmt->fetchAll();
+}
+
 $steps = [
     'placed'    => 'Pending',
     'confirmed' => 'Approved',
@@ -85,6 +102,16 @@ $orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
           <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
           <span>Orders</span>
         </a>
+        <?php if ($user): ?>
+          <a href="logout.php" class="icon-btn" title="Sign Out">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          </a>
+        <?php else: ?>
+          <a href="auth.php?mode=login&amp;next=track.php" class="cart-pill">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+            <span>Sign In</span>
+          </a>
+        <?php endif; ?>
       </div>
     </div>
   </header>
@@ -179,6 +206,41 @@ $orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
           }, 10000);
         }
       </script>
+    <?php endif; ?>
+
+    <?php if ($user): ?>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="color:var(--blue-dark);">My Orders</h3>
+          <span class="subtle"><?= h($user['full_name']) ?></span>
+        </div>
+        <?php if ($myOrders): ?>
+          <?php foreach ($myOrders as $mo): ?>
+            <a href="track.php?order_id=<?= h($mo['id']) ?>" class="summary-row" style="border-bottom:1px solid var(--line);padding:10px 0;">
+              <div>
+                <div style="font-weight:700;color:var(--blue-dark);">#<?= strtoupper(substr($mo['id'], 0, 8)) ?> &middot; <span style="text-transform:capitalize;"><?= h($mo['restaurant_name']) ?></span></div>
+                <div class="subtle"><?= h($mo['stop_name']) ?> &middot; <?= date('d M, H:i', strtotime($mo['created_at'])) ?></div>
+              </div>
+              <div style="text-align:right;">
+                <span class="status-pill <?= in_array($mo['status'], ['confirmed', 'preparing', 'ready', 'picked_up'], true) ? 'ok' : '' ?>">
+                  <?= h(ucfirst(str_replace('_', ' ', $mo['status']))) ?>
+                </span>
+                <div style="font-weight:700;font-size:13px;margin-top:3px;">K<?= number_format((float) $mo['total_amount'], 2) ?></div>
+              </div>
+            </a>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <div class="subtle">No orders yet.</div>
+        <?php endif; ?>
+      </div>
+    <?php else: ?>
+      <div class="card" style="text-align:center;">
+        <p class="subtle" style="margin:0 0 12px;">Sign in to view all your orders across any device.</p>
+        <a href="auth.php?mode=login&amp;next=track.php" class="btn btn-blue" style="width:100%;">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+          Sign In / Create Account
+        </a>
+      </div>
     <?php endif; ?>
   </main>
 </body>

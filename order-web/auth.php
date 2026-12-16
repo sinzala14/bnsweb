@@ -1,0 +1,191 @@
+<?php
+/**
+ * busNstay Ordering Web â€” Customer Sign In & Create Account.
+ * Shares the exact same PostgreSQL `users` table as traveler_app so customers
+ * can track orders across any phone or device.
+ */
+require_once __DIR__ . '/includes/bootstrap.php';
+
+$next = safe_next_page($_REQUEST['next'] ?? 'checkout.php', 'checkout.php');
+$mode = ($_REQUEST['mode'] ?? 'register') === 'login' ? 'login' : 'register';
+$error = '';
+
+if (customer_user()) {
+    header('Location: ' . $next);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $pdo = order_db();
+    $action = $_POST['action'] ?? 'register';
+    $mode = $action === 'login' ? 'login' : 'register';
+
+    if ($action === 'login') {
+        $email    = strtolower(trim($_POST['email'] ?? ''));
+        $password = $_POST['password'] ?? '';
+
+        if ($email === '' || $password === '') {
+            $error = 'Enter your email and password.';
+        } else {
+            $stmt = $pdo->prepare('SELECT id, full_name, email, phone, password_hash, is_frozen FROM users WHERE LOWER(email) = ? LIMIT 1');
+            $stmt->execute([$email]);
+            $user = $stmt->fetch();
+
+            if (!$user || !password_verify($password, $user['password_hash'])) {
+                $error = 'Invalid email or password.';
+            } elseif (!empty($user['is_frozen'])) {
+                $error = 'This account is suspended. Contact support.';
+            } else {
+                customer_login($user);
+                header('Location: ' . $next);
+                exit;
+            }
+        }
+    } else {
+        $fullName = trim($_POST['full_name'] ?? '');
+        $phone    = trim($_POST['phone'] ?? '');
+        $email    = strtolower(trim($_POST['email'] ?? ''));
+        $password = $_POST['password'] ?? '';
+
+        if ($fullName === '' || $phone === '' || $email === '' || strlen($password) < 6) {
+            $error = 'Fill in all fields (password min 6 characters).';
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $error = 'Enter a valid email address.';
+        } else {
+            $dup = $pdo->prepare('SELECT email, phone FROM users WHERE LOWER(email) = ? OR phone = ? LIMIT 1');
+            $dup->execute([$email, $phone]);
+            $existing = $dup->fetch();
+            if ($existing) {
+                $error = 'An account with that email or phone already exists. Sign in instead.';
+            } else {
+                $hash = password_hash($password, PASSWORD_BCRYPT);
+                $ins = $pdo->prepare(
+                    "INSERT INTO users (full_name, phone, email, password_hash, role)
+                     VALUES (?, ?, ?, ?, 'traveler')
+                     RETURNING id, full_name, email, phone"
+                );
+                $ins->execute([$fullName, $phone, $email, $hash]);
+                $newUser = $ins->fetch();
+                customer_login($newUser);
+                header('Location: ' . $next);
+                exit;
+            }
+        }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>busNstay â€” Account</title>
+  <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="index.php" class="brand-stack">
+        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-sub">Account</span>
+      </a>
+      <div class="nav-actions">
+        <a href="<?= h($next) ?>" class="icon-btn">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+          <span>Back</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:480px;margin-top:18px;">
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
+        <a href="auth.php?mode=register&amp;next=<?= h($next) ?>"
+           class="btn <?= $mode === 'register' ? '' : 'btn-outline' ?>" style="width:100%;">
+          Create Account
+        </a>
+        <a href="auth.php?mode=login&amp;next=<?= h($next) ?>"
+           class="btn <?= $mode === 'login' ? '' : 'btn-outline' ?>" style="width:100%;">
+          Sign In
+        </a>
+      </div>
+
+      <?php if ($error): ?>
+        <div class="error-box"><?= h($error) ?></div>
+      <?php endif; ?>
+
+      <?php if ($mode === 'register'): ?>
+        <form method="post">
+          <input type="hidden" name="action" value="register">
+          <input type="hidden" name="next" value="<?= h($next) ?>">
+
+          <div class="form-row">
+            <label for="full_name">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+              Full Name *
+            </label>
+            <input type="text" id="full_name" name="full_name" required placeholder="e.g. Chanda Banda" value="<?= h($_POST['full_name'] ?? '') ?>">
+          </div>
+
+          <div class="form-row">
+            <label for="phone">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3 5.2 2 2 0 0 1 5 3h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.4 2.1L9 11a16 16 0 0 0 4 4l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9z"/></svg>
+              Phone *
+            </label>
+            <input type="tel" id="phone" name="phone" required placeholder="0977123456" value="<?= h($_POST['phone'] ?? '') ?>">
+          </div>
+
+          <div class="form-row">
+            <label for="email">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+              Email *
+            </label>
+            <input type="email" id="email" name="email" required placeholder="you@example.com" value="<?= h($_POST['email'] ?? '') ?>">
+          </div>
+
+          <div class="form-row">
+            <label for="password">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              Password *
+            </label>
+            <input type="password" id="password" name="password" required minlength="6" placeholder="Min 6 characters">
+          </div>
+
+          <button type="submit" class="btn" style="width:100%;font-size:15px;">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
+            Create Account &amp; Continue
+          </button>
+        </form>
+      <?php else: ?>
+        <form method="post">
+          <input type="hidden" name="action" value="login">
+          <input type="hidden" name="next" value="<?= h($next) ?>">
+
+          <div class="form-row">
+            <label for="email">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+              Email *
+            </label>
+            <input type="email" id="email" name="email" required placeholder="you@example.com" value="<?= h($_POST['email'] ?? '') ?>">
+          </div>
+
+          <div class="form-row">
+            <label for="password">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              Password *
+            </label>
+            <input type="password" id="password" name="password" required placeholder="Your password">
+          </div>
+
+          <button type="submit" class="btn" style="width:100%;font-size:15px;">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+            Sign In &amp; Continue
+          </button>
+        </form>
+      <?php endif; ?>
+    </div>
+  </main>
+</body>
+</html>

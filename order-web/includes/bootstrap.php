@@ -1,6 +1,6 @@
 <?php
 /**
- * BusNstay Ordering Web — shared bootstrap, DB connection, cart helpers,
+ * BusNstay Ordering Web â€” shared bootstrap, DB connection, cart helpers,
  * approval code generator, and WhatsApp order message builder.
  */
 if (session_status() === PHP_SESSION_NONE) {
@@ -199,6 +199,32 @@ function build_whatsapp_order_message(array $order, array $items): string {
 function build_whatsapp_url(string $message): string {
     $digits = normalize_whatsapp_digits(WHATSAPP_ORDER_NUMBER);
     return 'https://wa.me/' . $digits . '?text=' . rawurlencode($message);
+}
+
+function customer_user(): ?array {
+    if (empty($_SESSION['bn_user']['id'])) {
+        return null;
+    }
+    return $_SESSION['bn_user'];
+}
+
+function customer_login(array $user): void {
+    $_SESSION['bn_user'] = [
+        'id'        => (string) $user['id'],
+        'full_name' => (string) $user['full_name'],
+        'email'     => (string) ($user['email'] ?? ''),
+        'phone'     => (string) ($user['phone'] ?? ''),
+    ];
+}
+
+function customer_logout(): void {
+    unset($_SESSION['bn_user']);
+}
+
+function safe_next_page(?string $next, string $fallback = 'index.php'): string {
+    $allowed = ['index.php', 'checkout.php', 'track.php'];
+    $clean = basename((string) ($next ?? ''));
+    return in_array($clean, $allowed, true) ? $clean : $fallback;
 }
 
 /**
