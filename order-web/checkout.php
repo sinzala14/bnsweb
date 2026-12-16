@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web Ã¢â‚¬â€ Mobile-First Checkout.
+ * busNstay Ordering Web â€” Mobile-First Checkout.
  * Requires a customer account to complete checkout so orders are tied to
  * a verified user and trackable across any device.
  */
@@ -9,6 +9,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 $pdo = order_db();
 $cart = cart_summary();
 $user = customer_user();
+$agentDutyEmail = get_agent_on_duty_email($pdo);
 $error = '';
 
 $stopDistanceKm = null;
@@ -24,11 +25,14 @@ if (!empty($cart['stop_id'])) {
 $defaultDeparture = date('Y-m-d\TH:i');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
-    if (!$user) {
+    if ($agentDutyEmail === '') {
+        $error = 'Ordering is currently paused — no agent is on duty right now.';
+    } elseif (!$user) {
         header('Location: auth.php?mode=register&next=checkout.php');
         exit;
     }
 
+    if ($error === '') {
     $busName      = trim($_POST['bus_name'] ?? '');
     $departureRaw = trim($_POST['departure_time'] ?? '');
     $notes        = trim($_POST['special_instructions'] ?? '');
@@ -46,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         } catch (Exception $e) {
             $error = 'Enter a valid departure time.';
         }
+    }
     }
 
     if ($error === '') {
@@ -149,8 +154,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             }
 
             $histNote = $checkoutType === 'whatsapp'
-                ? 'Web order placed via WhatsApp Ã¢â‚¬â€ awaiting admin payment verification'
-                : 'Web order placed via Mobile Money Ã¢â‚¬â€ awaiting admin payment verification';
+                ? 'Web order placed via WhatsApp â€” awaiting admin payment verification'
+                : 'Web order placed via Mobile Money â€” awaiting admin payment verification';
 
             $pdo->prepare(
                 "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -172,6 +177,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             $pdo->commit();
             cart_clear();
 
+            // Email the secret Approval Code + direct Approval Form link to the Agent on Duty
+            $emailItems = array_map(static fn($li) => [
+                'item_name'  => $li[1],
+                'quantity'   => $li[3],
+                'line_total' => $li[4],
+            ], $lineItems);
+            send_agent_approval_code_email(
+                $agentDutyEmail,
+                [
+                    'id'              => $orderId,
+                    'total_amount'    => $grandTotal,
+                    'traveler_name'   => $user['full_name'],
+                    'traveler_phone'  => $user['phone'],
+                    'restaurant_name' => $restaurant['name'],
+                    'stop_name'       => $cart['stop_name'] ?? '',
+                    'bus_name'        => $busName,
+                ],
+                $emailItems,
+                $approvalCode,
+                admin_approval_link_by_order($orderId)
+            );
+
             header('Location: order_confirmation.php?order_id=' . rawurlencode($orderId));
             exit;
         } catch (Exception $e) {
@@ -186,7 +213,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay Ã¢â‚¬â€ Checkout</title>
+  <title>busNstay â€” Checkout</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=4">
 </head>
@@ -258,7 +285,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         </aside>
 
         <div>
-          <?php if (!$user): ?>
+          <?php if ($agentDutyEmail === ''): ?>
+            <div class="card" style="text-align:center;padding:28px 18px;">
+              <svg class="ico ico-lg" style="color:var(--orange);margin-bottom:8px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <h3 style="margin-bottom:6px;color:var(--blue-dark);">Ordering Paused</h3>
+              <p class="subtle" style="margin:0 0 16px;">No agent is on duty right now to process orders. Please check back shortly.</p>
+              <a href="index.php" class="btn btn-outline">Back to Menu</a>
+            </div>
+          <?php elseif (!$user): ?>
             <div class="card" style="text-align:center;padding:24px 18px;">
               <svg class="ico ico-lg" style="color:var(--orange);margin-bottom:8px;" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
               <h3 style="margin-bottom:6px;color:var(--blue-dark);">Account Required</h3>

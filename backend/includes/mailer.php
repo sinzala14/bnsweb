@@ -151,3 +151,81 @@ function verify_email_code(PDO $pdo, string $email, string $code, string $purpos
     }
     return $row;
 }
+
+/**
+ * Sends the secret order Approval Code + direct approval link to the Agent on Duty email.
+ */
+function send_agent_approval_code_email(
+    string $agentEmail,
+    array $order,
+    array $items,
+    string $approvalCode,
+    string $approveLink
+): array {
+    $orderRef   = '#' . strtoupper(substr((string) $order['id'], 0, 8));
+    $totalFmt   = 'K' . number_format((float) $order['total_amount'], 2);
+    $customer   = htmlspecialchars((string) ($order['traveler_name'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $phone      = htmlspecialchars((string) ($order['traveler_phone'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $restaurant = htmlspecialchars((string) ($order['restaurant_name'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $stop       = htmlspecialchars((string) ($order['stop_name'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $bus        = htmlspecialchars((string) ($order['bus_name'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $safeCode   = htmlspecialchars($approvalCode, ENT_QUOTES, 'UTF-8');
+    $safeLink   = htmlspecialchars($approveLink, ENT_QUOTES, 'UTF-8');
+
+    $itemsHtml = '';
+    $itemsText = [];
+    foreach ($items as $it) {
+        $name = htmlspecialchars((string) $it['item_name'], ENT_QUOTES, 'UTF-8');
+        $qty  = (int) $it['quantity'];
+        $line = 'K' . number_format((float) $it['line_total'], 2);
+        $itemsHtml .= "<tr><td style=\"padding:6px 0;border-bottom:1px solid #E2E8F0;\">{$qty}x {$name}</td><td style=\"padding:6px 0;border-bottom:1px solid #E2E8F0;text-align:right;\">{$line}</td></tr>";
+        $itemsText[] = "- {$qty}x {$it['item_name']} ({$line})";
+    }
+
+    $subject = "busNstay Approval Code {$approvalCode} — Order {$orderRef} ({$totalFmt})";
+    $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:24px;background:#F2F5FA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0F172A;">
+  <div style="max-width:500px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
+    <div style="background:#0B2545;padding:18px 24px;text-align:center;">
+      <span style="font-size:24px;font-weight:700;color:#FFFFFF;">bus<span style="color:#F97316;">N</span>stay</span>
+      <div style="font-size:11px;color:#93C5FD;text-transform:uppercase;letter-spacing:0.12em;margin-top:2px;">Agent Approval Code</div>
+    </div>
+    <div style="padding:24px;">
+      <p style="margin:0 0 12px;font-size:14px;color:#334155;">New order <strong>{$orderRef}</strong> requires payment verification ({$totalFmt}). Once payment is in your account, enter this code on the approval page:</p>
+      <div style="text-align:center;margin:18px 0;">
+        <div style="background:#0B2545;color:#F97316;font-family:monospace;font-size:32px;font-weight:700;letter-spacing:0.12em;padding:14px 22px;border-radius:12px;display:inline-block;">
+          {$safeCode}
+        </div>
+      </div>
+      <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:14px;font-size:13px;margin-bottom:16px;">
+        <div><strong>Customer:</strong> {$customer} ({$phone})</div>
+        <div><strong>Restaurant:</strong> {$restaurant} &middot; Stop: {$stop}</div>
+        <div><strong>Bus:</strong> {$bus}</div>
+        <div style="margin-top:6px;"><strong>Amount to Verify:</strong> <span style="color:#F97316;font-weight:700;">{$totalFmt}</span></div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;">{$itemsHtml}</table>
+      <div style="text-align:center;">
+        <a href="{$safeLink}" style="display:inline-block;background:#F97316;color:#FFFFFF;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px;font-size:14px;">
+          Open Approval Form &rarr;
+        </a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+HTML;
+
+    $text = "busNstay Agent Approval Code\n"
+          . "Order: {$orderRef}\n"
+          . "Approval Code: {$approvalCode}\n"
+          . "Amount to Verify: {$totalFmt}\n"
+          . "Customer: " . ($order['traveler_name'] ?? '') . " (" . ($order['traveler_phone'] ?? '') . ")\n"
+          . "Restaurant: " . ($order['restaurant_name'] ?? '') . " | Stop: " . ($order['stop_name'] ?? '') . "\n"
+          . "Bus: " . ($order['bus_name'] ?? '') . "\n\n"
+          . "Items:\n" . implode("\n", $itemsText) . "\n\n"
+          . "Open Approval Form:\n{$approveLink}\n";
+
+    return send_resend_email($agentEmail, $subject, $html, $text);
+}

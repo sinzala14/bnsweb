@@ -1,36 +1,68 @@
 <?php
 /**
- * Admin Console â€” Manual Payment Approval (Gateway Bypass while Broadpay is pending).
+ * Admin / Agent Console — Order Payment Approval Form.
  *
  * Reached either:
- *   1. Via the WhatsApp Quick Link: /approve_order.php?order_id=<ORDER_UUID>
- *   2. Directly from the Admin sidebar ("Approve Payments") using Order Ref / Order ID / Approval Code.
+ *   1. Via the WhatsApp link: approve_order.php?order_id=<ORDER_UUID>
+ *   2. Directly by a logged-in Admin or Agent on Duty from Active Approvals.
  *
- * Security: The Approval Code is strictly hidden from customers and shown ONLY
- * inside this authenticated Admin Portal. Entering the order's Approval Code
- * confirms payment was received in admin's account, bypasses the payment gateway
- * (marks payment as held_escrow + order as confirmed), and releases the order
- * straight to the restaurant's live incoming queue.
+ * Security: The secret Approval Code is emailed ONLY to the Agent on Duty's email
+ * via Resend (never shown to customers and never printed on this page). Entering
+ * the emailed code verifies payment, bypasses the payment gateway, and sends
+ * the order straight to the restaurant.
  */
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/auth.php';
-admin_require_login();
+require_once __DIR__ . '/../backend/includes/mailer.php';
+admin_require_login(true); // Both admin and agent on duty allowed
 
 $pdo = admin_db();
 $orderIdParam = trim($_REQUEST['order_id'] ?? '');
-$lookupInput  = trim($_REQUEST['q'] ?? $_REQUEST['code'] ?? '');
+$lookupInput  = trim($_REQUEST['q'] ?? '');
 $flashSuccess = '';
 $flashError   = '';
 
-// Handle Approve / Reject POST actions
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action         = $_POST['action'] ?? '';
-    $orderId        = trim($_POST['order_id'] ?? '');
-    $enteredCode    = strtoupper(trim($_POST['confirm_approval_code'] ?? ''));
-    $paymentRef     = trim($_POST['payment_reference'] ?? '');
-    $orderIdParam   = $orderId;
+$agentDutyEmail = trim((string) ($pdo->query("SELECT value FROM system_settings WHERE key = 'agent_on_duty_email'")->fetchColumn() ?: ''));
 
-    if ($orderId && in_array($action, ['approve', 'reject'], true)) {
+// Handle Approve / Reject / Resend Code POST actions
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action       = $_POST['action'] ?? '';
+    $orderId      = trim($_POST['order_id'] ?? '');
+    $enteredCode  = strtoupper(trim($_POST['confirm_approval_code'] ?? ''));
+    $paymentRef   = trim($_POST['payment_reference'] ?? '');
+    $orderIdParam = $orderId;
+
+    if ($orderId && $action === 'resend_code') {
+        if ($agentDutyEmail === '') {
+            $flashError = 'No Agent on Duty email is configured.';
+        } else {
+            $oStmt = $pdo->prepare(
+                "SELECT o.*, r.name AS restaurant_name, s.name AS stop_name,
+                        u.full_name AS traveler_name, u.phone AS traveler_phone
+                 FROM orders o
+                 JOIN restaurants r ON r.id = o.restaurant_id
+                 JOIN stops s ON s.id = o.stop_id
+                 JOIN users u ON u.id = o.traveler_id
+                 WHERE o.id = ? AND o.status = 'placed' LIMIT 1"
+            );
+            $oStmt->execute([$orderId]);
+            $oRow = $oStmt->fetch();
+            if (!$oRow || empty($oRow['approval_code'])) {
+                $flashError = 'Pending order not found.';
+            } else {
+                $iStmt = $pdo->prepare('SELECT item_name, quantity, line_total FROM order_items WHERE order_id = ?');
+                $iStmt->execute([$orderId]);
+                $oItems = $iStmt->fetchAll();
+                $approveLink = ADMIN_PORTAL_URL . '/approve_order.php?order_id=' . rawurlencode($orderId);
+                $sent = send_agent_approval_code_email($agentDutyEmail, $oRow, $oItems, $oRow['approval_code'], $approveLink);
+                if ($sent['ok']) {
+                    $flashSuccess = 'Approval code resent to ' . $agentDutyEmail . '.';
+                } else {
+                    $flashError = 'Could not resend email: ' . ($sent['error'] ?? 'Unknown error');
+                }
+            }
+        }
+    } elseif ($orderId && in_array($action, ['approve', 'reject'], true)) {
         $pdo->beginTransaction();
         try {
             $check = $pdo->prepare('SELECT id, status, approval_code, total_amount FROM orders WHERE id = ? FOR UPDATE');
@@ -47,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($action === 'approve') {
                 $expectedCode = strtoupper((string) ($target['approval_code'] ?? ''));
                 if ($expectedCode !== '' && !hash_equals($expectedCode, $enteredCode)) {
-                    throw new Exception('Invalid Approval Code. Enter the exact Approval Code shown for this order to confirm payment and send it to the restaurant.');
+                    throw new Exception('Invalid Approval Code. Enter the exact code emailed to the Agent on Duty.');
                 }
 
                 $pdo->prepare(
@@ -58,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          payment_reference = ?,
                          updated_at = now()
                      WHERE id = ?"
-                )->execute([$_SESSION['admin_id'], $paymentRef ?: 'Manual Admin Approval (Gateway Bypass)', $orderId]);
+                )->execute([$_SESSION['admin_id'], $paymentRef ?: 'Approved by ' . ($_SESSION['admin_name'] ?? 'Agent'), $orderId]);
 
                 $pdo->prepare(
                     "UPDATE payments
@@ -68,9 +100,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      WHERE order_id = ?"
                 )->execute([$paymentRef, $orderId]);
 
-                $note = 'Payment verified by admin (Code: ' . ($expectedCode ?: 'N/A') . ') â€” payment gateway bypassed, order sent to restaurant';
+                $note = 'Payment verified using emailed approval code by ' . ($_SESSION['admin_name'] ?? 'Agent') . ' — sent to restaurant';
                 if ($paymentRef !== '') {
-                    $note .= ' â€” Ref: ' . $paymentRef;
+                    $note .= ' — Ref: ' . $paymentRef;
                 }
                 $pdo->prepare(
                     "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -78,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )->execute([$orderId, $_SESSION['admin_id'], $note]);
 
                 $pdo->commit();
-                $flashSuccess = 'Order #' . strtoupper(substr($orderId, 0, 8)) . ' APPROVED! Payment gateway bypassed and order has been sent straight to the restaurant.';
+                $flashSuccess = 'Order #' . strtoupper(substr($orderId, 0, 8)) . ' APPROVED and sent straight to the restaurant!';
             } else {
                 $pdo->prepare(
                     "UPDATE orders
@@ -88,11 +120,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          payment_reference = ?,
                          updated_at = now()
                      WHERE id = ?"
-                )->execute([$_SESSION['admin_id'], $paymentRef ?: 'Cancelled by admin', $orderId]);
+                )->execute([$_SESSION['admin_id'], $paymentRef ?: 'Cancelled by agent/admin', $orderId]);
 
-                $pdo->prepare(
-                    "UPDATE payments SET status = 'failed', updated_at = now() WHERE order_id = ?"
-                )->execute([$orderId]);
+                $pdo->prepare("UPDATE payments SET status = 'failed', updated_at = now() WHERE order_id = ?")
+                    ->execute([$orderId]);
 
                 $pdo->prepare(
                     "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -100,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )->execute([
                     $orderId,
                     $_SESSION['admin_id'],
-                    'Order cancelled by admin (payment not received)' . ($paymentRef ? ' â€” ' . $paymentRef : ''),
+                    'Order cancelled (payment not received)' . ($paymentRef ? ' — ' . $paymentRef : ''),
                 ]);
 
                 $pdo->commit();
@@ -113,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Look up the target order by order_id (from WhatsApp Quick Link) or search query (Order Ref / Approval Code)
+// Look up the target order by order_id (from WhatsApp link) or search query (Order Ref)
 $selectedOrder = null;
 $selectedItems = [];
 $baseSelect =
@@ -139,9 +170,9 @@ if ($orderIdParam !== '' && preg_match('/^[0-9a-f-]{36}$/i', $orderIdParam)) {
         $stmt->execute([$clean]);
     } else {
         $stmt = $pdo->prepare(
-            $baseSelect . 'WHERE UPPER(o.approval_code) = UPPER(?) OR UPPER(LEFT(o.id::text, 8)) = UPPER(?) ORDER BY o.created_at DESC LIMIT 1'
+            $baseSelect . 'WHERE UPPER(LEFT(o.id::text, 8)) = UPPER(?) ORDER BY o.created_at DESC LIMIT 1'
         );
-        $stmt->execute([$clean, $clean]);
+        $stmt->execute([$clean]);
     }
     $selectedOrder = $stmt->fetch();
 }
@@ -154,12 +185,12 @@ if ($selectedOrder) {
     $flashError = 'No matching order found for "' . ($orderIdParam ?: $lookupInput) . '".';
 }
 
-// Pending payment approval queue (shows admin-only Approval Codes)
+// Active approval orders queue (approval_code intentionally NOT shown here — check Agent on Duty email)
 $pendingOrders = $pdo->query(
-    "SELECT o.id, o.approval_code, o.total_amount, o.payment_channel, o.bus_name, o.created_at,
+    "SELECT o.id, o.total_amount, o.payment_channel, o.bus_name, o.created_at,
             r.name AS restaurant_name, s.name AS stop_name,
             u.full_name AS traveler_name, u.phone AS traveler_phone,
-            p.method AS payment_method, p.status AS payment_status
+            p.method AS payment_method
      FROM orders o
      JOIN restaurants r ON r.id = o.restaurant_id
      JOIN stops s ON s.id = o.stop_id
@@ -170,15 +201,21 @@ $pendingOrders = $pdo->query(
      LIMIT 50"
 )->fetchAll();
 
-$pageTitle = 'Approve Payments â€” BusNstay Admin';
+$pageTitle = 'Active Approvals — BusNstay';
 $active = 'approve_order';
 include __DIR__ . '/includes/layout_top.php';
 ?>
 <div class="page-header">
-  <h1>Approve Payments</h1>
+  <h1>Active Approval Orders</h1>
 </div>
 <p class="subtle" style="margin-bottom:20px;">
-  Approval codes are <strong>admin-only</strong> and hidden from customers. Open an order from the WhatsApp link (or search below), verify payment in your Mobile Money account, and enter the order's Approval Code to bypass the payment gateway and send it directly to the restaurant.
+  Signed in as <strong><?= htmlspecialchars($_SESSION['admin_name'] ?? 'Admin') ?></strong>.
+  <?php if ($agentDutyEmail): ?>
+    Approval codes are being emailed to <strong><?= htmlspecialchars($agentDutyEmail) ?></strong>.
+  <?php else: ?>
+    <span style="color:#DC2626;font-weight:600;">No Agent on Duty email is set — customer checkout is currently paused.</span>
+    <?php if (!admin_is_agent()): ?><a href="agent_duty.php" style="text-decoration:underline;margin-left:6px;">Set Agent on Duty &rarr;</a><?php endif; ?>
+  <?php endif; ?>
 </p>
 
 <?php if ($flashSuccess): ?>
@@ -194,11 +231,10 @@ include __DIR__ . '/includes/layout_top.php';
 <?php endif; ?>
 
 <div class="card">
-  <h2 style="margin-top:0;font-size:17px;">Find Order by Order Ref or Approval Code</h2>
   <form method="get" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
-    <div class="form-row" style="margin:0;flex:1;min-width:240px;">
-      <label for="q">Order Reference (#XXXXXXXX) or Approval Code (BN-XXXXXX)</label>
-      <input type="text" id="q" name="q" value="<?= htmlspecialchars($lookupInput) ?>" placeholder="e.g. A1B2C3D4 or BN-7K4X29" style="text-transform:uppercase;font-weight:600;letter-spacing:0.05em;" required>
+    <div class="form-row" style="margin:0;flex:1;min-width:220px;">
+      <label for="q">Find Order by Reference (#XXXXXXXX)</label>
+      <input type="text" id="q" name="q" value="<?= htmlspecialchars($lookupInput) ?>" placeholder="e.g. A1B2C3D4" style="text-transform:uppercase;font-weight:600;" required>
     </div>
     <button type="submit" class="btn">Find Order</button>
     <?php if ($lookupInput || $orderIdParam): ?>
@@ -214,15 +250,12 @@ include __DIR__ . '/includes/layout_top.php';
     $isPending = ($selectedOrder['status'] === 'placed');
     $orderRef  = '#' . strtoupper(substr($selectedOrder['id'], 0, 8));
   ?>
-  <div class="card" style="border:2px solid <?= $isPending ? '#F5B700' : '#86EFAC' ?>;">
+  <div class="card" style="border:2px solid <?= $isPending ? '#F97316' : '#86EFAC' ?>;">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
       <div>
         <div class="subtle">Customer Order Reference</div>
         <h2 style="margin:2px 0;font-size:26px;"><?= htmlspecialchars($orderRef) ?></h2>
-        <div class="subtle">
-          Full ID: <?= htmlspecialchars($selectedOrder['id']) ?><br>
-          Placed <?= date('H:i, d M Y', strtotime($selectedOrder['created_at'])) ?>
-        </div>
+        <div class="subtle">Placed <?= date('H:i, d M Y', strtotime($selectedOrder['created_at'])) ?></div>
       </div>
       <div style="text-align:right;">
         <span class="badge badge-<?= htmlspecialchars($selectedOrder['status']) ?>" style="font-size:13px;padding:6px 12px;">
@@ -231,25 +264,11 @@ include __DIR__ . '/includes/layout_top.php';
         <div style="font-size:24px;font-weight:700;margin-top:8px;">
           K<?= number_format((float) $selectedOrder['total_amount'], 2) ?>
         </div>
-        <div class="subtle">Amount to verify in admin account</div>
+        <div class="subtle">Amount to verify before approving</div>
       </div>
     </div>
 
-    <?php if (!empty($selectedOrder['approval_code'])): ?>
-      <div style="background:#0B2545;color:#FFFFFF;border-radius:12px;padding:16px 20px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-        <div>
-          <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:#C9D8EE;">Admin-Only Approval Code (Hidden from Customer)</div>
-          <div style="font-family:'Space Grotesk',monospace;font-size:28px;font-weight:700;letter-spacing:0.08em;color:#F5B700;">
-            <?= htmlspecialchars($selectedOrder['approval_code']) ?>
-          </div>
-        </div>
-        <div style="font-size:12px;color:#C9D8EE;max-width:300px;">
-          Enter this code below once you confirm <strong>K<?= number_format((float) $selectedOrder['total_amount'], 2) ?></strong> is in your account.
-        </div>
-      </div>
-    <?php endif; ?>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:14px;background:#FFFBF2;border:1px solid #EFE6D3;border-radius:10px;padding:14px;margin-bottom:18px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:14px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;margin-bottom:18px;">
       <div>
         <div class="subtle">Customer</div>
         <strong><?= htmlspecialchars($selectedOrder['traveler_name']) ?></strong><br>
@@ -268,13 +287,12 @@ include __DIR__ . '/includes/layout_top.php';
       <div>
         <div class="subtle">Payment Channel</div>
         <strong><?= htmlspecialchars(strtoupper(str_replace('_', ' ', $selectedOrder['payment_channel'] ?: $selectedOrder['payment_method'] ?: 'whatsapp'))) ?></strong><br>
-        <span class="subtle">Sender phone: <?= htmlspecialchars($momoPhone) ?></span>
+        <span class="subtle">Phone: <?= htmlspecialchars($momoPhone) ?></span>
       </div>
     </div>
 
-    <h3 style="font-size:15px;margin-bottom:8px;">Items</h3>
     <table style="margin-bottom:18px;">
-      <thead><tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Line Total</th></tr></thead>
+      <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Total</th></tr></thead>
       <tbody>
         <?php foreach ($selectedItems as $it): ?>
           <tr>
@@ -284,44 +302,40 @@ include __DIR__ . '/includes/layout_top.php';
             <td>K<?= number_format((float) $it['line_total'], 2) ?></td>
           </tr>
         <?php endforeach; ?>
-        <tr>
-          <td colspan="3" class="subtle">Subtotal</td>
-          <td>K<?= number_format((float) $selectedOrder['subtotal'], 2) ?></td>
-        </tr>
-        <tr>
-          <td colspan="3" class="subtle">Delivery Fee</td>
-          <td>K<?= number_format((float) $selectedOrder['fee_amount'], 2) ?></td>
-        </tr>
-        <tr>
-          <td colspan="3"><strong>Grand Total</strong></td>
-          <td><strong>K<?= number_format((float) $selectedOrder['total_amount'], 2) ?></strong></td>
-        </tr>
+        <tr><td colspan="3" class="subtle">Delivery Fee</td><td>K<?= number_format((float) $selectedOrder['fee_amount'], 2) ?></td></tr>
+        <tr><td colspan="3"><strong>Grand Total</strong></td><td><strong>K<?= number_format((float) $selectedOrder['total_amount'], 2) ?></strong></td></tr>
       </tbody>
     </table>
 
     <?php if ($isPending): ?>
-      <form method="post" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;">
+      <form method="post" style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;padding:16px;">
         <input type="hidden" name="order_id" value="<?= htmlspecialchars($selectedOrder['id']) ?>">
+        <div style="font-size:13px;color:#9A3412;margin-bottom:12px;">
+          Check <strong><?= htmlspecialchars($agentDutyEmail ?: 'the Agent on Duty email') ?></strong> for this order's secret Approval Code, verify payment landed in your account, then enter the code below:
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
           <div class="form-row">
-            <label for="confirm_approval_code">Enter Approval Code to Confirm *</label>
+            <label for="confirm_approval_code">Approval Code (from Agent Email) *</label>
             <input type="text" id="confirm_approval_code" name="confirm_approval_code"
-                   placeholder="Type <?= htmlspecialchars($selectedOrder['approval_code'] ?: 'BN-XXXXXX') ?>"
+                   placeholder="Enter BN-XXXXXX"
                    style="text-transform:uppercase;font-weight:700;letter-spacing:0.06em;" required>
           </div>
           <div class="form-row">
-            <label for="payment_reference">MoMo Transaction ID / Receipt Note (optional)</label>
-            <input type="text" id="payment_reference" name="payment_reference" placeholder="e.g. MP261216.1402.A9182">
+            <label for="payment_reference">MoMo Transaction ID / Note (optional)</label>
+            <input type="text" id="payment_reference" name="payment_reference" placeholder="e.g. MP261216.1402">
           </div>
         </div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
           <button type="submit" name="action" value="approve" class="btn" style="background:#15803D;color:#fff;padding:12px 22px;">
-            Approve &amp; Send Order to Restaurant
+            Approve &amp; Send to Restaurant
+          </button>
+          <button type="submit" name="action" value="resend_code" class="btn btn-outline" formnovalidate>
+            Resend Code to Agent Email
           </button>
           <button type="submit" name="action" value="reject" class="btn btn-outline" style="color:#DC2626;border-color:#FCA5A5;"
                   formnovalidate
-                  onclick="return confirm('Cancel this order and mark payment as failed?')">
-            Reject / Cancel Order
+                  onclick="return confirm('Cancel this order?')">
+            Reject / Cancel
           </button>
         </div>
       </form>
@@ -333,7 +347,7 @@ include __DIR__ . '/includes/layout_top.php';
           <?php if ($selectedOrder['approved_by_name']): ?> by <?= htmlspecialchars($selectedOrder['approved_by_name']) ?><?php endif; ?>
         <?php endif; ?>
         <?php if ($selectedOrder['payment_reference']): ?>
-          <br>Payment Ref: <strong><?= htmlspecialchars($selectedOrder['payment_reference']) ?></strong>
+          <br>Ref: <strong><?= htmlspecialchars($selectedOrder['payment_reference']) ?></strong>
         <?php endif; ?>
       </div>
     <?php endif; ?>
@@ -341,12 +355,11 @@ include __DIR__ . '/includes/layout_top.php';
 <?php endif; ?>
 
 <div class="card">
-  <h2 style="margin-top:0;font-size:17px;">Pending Approval Queue (<?= count($pendingOrders) ?>)</h2>
+  <h2 style="margin-top:0;font-size:17px;">Active Approval Queue (<?= count($pendingOrders) ?>)</h2>
   <table>
     <thead>
       <tr>
         <th>Order Ref</th>
-        <th>Admin Approval Code</th>
         <th>Customer</th>
         <th>Restaurant &amp; Stop</th>
         <th>Method</th>
@@ -358,18 +371,17 @@ include __DIR__ . '/includes/layout_top.php';
       <?php foreach ($pendingOrders as $po): ?>
         <tr>
           <td><strong>#<?= strtoupper(substr($po['id'], 0, 8)) ?></strong><br><span class="subtle"><?= date('H:i, d M', strtotime($po['created_at'])) ?></span></td>
-          <td><span style="background:#0B2545;color:#F5B700;padding:4px 9px;border-radius:6px;font-weight:700;font-family:monospace;letter-spacing:0.05em;"><?= htmlspecialchars($po['approval_code']) ?></span></td>
           <td><?= htmlspecialchars($po['traveler_name']) ?><br><span class="subtle"><?= htmlspecialchars($po['traveler_phone']) ?></span></td>
           <td><span style="text-transform:capitalize;"><?= htmlspecialchars($po['restaurant_name']) ?></span><br><span class="subtle"><?= htmlspecialchars($po['stop_name']) ?></span></td>
           <td><?= htmlspecialchars(strtoupper(str_replace('_', ' ', $po['payment_channel'] ?: $po['payment_method'] ?: 'whatsapp'))) ?></td>
           <td><strong>K<?= number_format((float) $po['total_amount'], 2) ?></strong></td>
           <td>
-            <a href="approve_order.php?order_id=<?= rawurlencode($po['id']) ?>" class="btn">Review &amp; Approve</a>
+            <a href="approve_order.php?order_id=<?= rawurlencode($po['id']) ?>" class="btn">Open Approval Form</a>
           </td>
         </tr>
       <?php endforeach; ?>
       <?php if (!$pendingOrders): ?>
-        <tr><td colspan="7" class="subtle">No web orders are currently waiting for payment approval.</td></tr>
+        <tr><td colspan="6" class="subtle">No orders waiting for approval.</td></tr>
       <?php endif; ?>
     </tbody>
   </table>

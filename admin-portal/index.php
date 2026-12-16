@@ -7,15 +7,18 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
-    $stmt = admin_db()->prepare("SELECT * FROM users WHERE email = ? AND role = 'admin'");
+    $stmt = admin_db()->prepare("SELECT * FROM users WHERE LOWER(email) = LOWER(?) AND role IN ('admin', 'agent') LIMIT 1");
     $stmt->execute([$email]);
     $user = $stmt->fetch();
-    if ($user && password_verify($password, $user['password_hash'])) {
+    if ($user && !empty($user['is_frozen'])) {
+        $error = 'This account is frozen. Contact the main admin.';
+    } elseif ($user && password_verify($password, $user['password_hash'])) {
         admin_login($user);
         header('Location: ' . admin_consume_redirect());
         exit;
+    } else {
+        $error = 'Invalid email or password.';
     }
-    $error = 'Invalid email or password.';
 }
 ?>
 <!DOCTYPE html>

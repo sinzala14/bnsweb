@@ -112,8 +112,8 @@ include __DIR__ . '/includes/layout_top.php';
         <td>#<?= strtoupper(substr($o['id'], 0, 8)) ?></td>
         <td>
           <?php if (!empty($o['approval_code'])): ?>
-            <a href="approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" style="font-weight:700;letter-spacing:0.04em;color:#0B2545;text-decoration:underline;">
-              <?= htmlspecialchars($o['approval_code']) ?>
+            <a href="approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" style="font-weight:600;color:#0B2545;text-decoration:underline;">
+              <?= $o['status'] === 'placed' ? 'Verify Code' : 'Verified' ?>
             </a>
           <?php else: ?>
             <span class="subtle">—</span>

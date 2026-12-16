@@ -1,10 +1,14 @@
 <?php
-/** Simple session-based admin auth for the web portal (separate from the mobile JWT API). */
+/** Session-based auth for Admin & Agent on Duty in the web portal. */
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-function admin_require_login(): void {
+function admin_is_agent(): bool {
+    return ($_SESSION['admin_role'] ?? 'admin') === 'agent';
+}
+
+function admin_require_login(bool $allowAgent = false): void {
     if (empty($_SESSION['admin_id'])) {
         $uri = $_SERVER['REQUEST_URI'] ?? 'dashboard.php';
         if (is_string($uri) && str_starts_with($uri, '/') && !str_starts_with($uri, '//')) {
@@ -13,15 +17,22 @@ function admin_require_login(): void {
         header('Location: index.php');
         exit;
     }
+
+    if (!$allowAgent && admin_is_agent()) {
+        header('Location: approve_order.php');
+        exit;
+    }
 }
 
 function admin_login(array $user): void {
-    $_SESSION['admin_id'] = $user['id'];
+    $_SESSION['admin_id']   = $user['id'];
     $_SESSION['admin_name'] = $user['full_name'];
+    $_SESSION['admin_role'] = $user['role'] ?? 'admin';
 }
 
 function admin_consume_redirect(): string {
-    $next = $_SESSION['admin_next'] ?? 'dashboard.php';
+    $fallback = admin_is_agent() ? 'approve_order.php' : 'dashboard.php';
+    $next = $_SESSION['admin_next'] ?? $fallback;
     unset($_SESSION['admin_next']);
     if (
         !is_string($next) ||
@@ -30,7 +41,10 @@ function admin_consume_redirect(): string {
         $next === '/index.php' ||
         str_ends_with($next, '/admin-portal/index.php')
     ) {
-        return 'dashboard.php';
+        return $fallback;
+    }
+    if (admin_is_agent() && !str_contains($next, 'approve_order.php')) {
+        return 'approve_order.php';
     }
     return $next;
 }

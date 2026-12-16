@@ -228,6 +228,16 @@ function safe_next_page(?string $next, string $fallback = 'index.php'): string {
     return in_array($clean, $allowed, true) ? $clean : $fallback;
 }
 
+function get_agent_on_duty_email(PDO $pdo): string {
+    try {
+        $val = $pdo->query("SELECT value FROM system_settings WHERE key = 'agent_on_duty_email'")->fetchColumn();
+        $email = trim((string) ($val ?: ''));
+        return filter_var($email, FILTER_VALIDATE_EMAIL) ? strtolower($email) : '';
+    } catch (Exception $e) {
+        return '';
+    }
+}
+
 /**
  * Finds or creates a traveler account by phone/email so web orders plug
  * seamlessly into the existing orders.traveler_id foreign key.

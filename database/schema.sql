@@ -7,7 +7,7 @@
 -- Uses PostgreSQL built-in gen_random_uuid() (no extension privilege required)
 
 -- ---------- ENUM TYPES ----------
-CREATE TYPE user_role       AS ENUM ('traveler', 'vendor', 'admin');
+CREATE TYPE user_role       AS ENUM ('traveler', 'vendor', 'admin', 'agent');
 CREATE TYPE order_status    AS ENUM ('placed', 'confirmed', 'preparing', 'ready', 'picked_up', 'cancelled', 'refunded');
 CREATE TYPE payment_status  AS ENUM ('pending', 'held_escrow', 'paid_out', 'refunded', 'failed');
 CREATE TYPE payment_method  AS ENUM ('mtn_momo', 'airtel_money', 'card', 'whatsapp');
@@ -206,6 +206,15 @@ CREATE TABLE email_codes (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_email_codes_lookup ON email_codes (LOWER(email), purpose, created_at DESC);
+
+-- ---------- SYSTEM SETTINGS (Agent on Duty Email) ----------
+CREATE TABLE system_settings (
+    key        VARCHAR(80) PRIMARY KEY,
+    value      TEXT,
+    updated_by UUID REFERENCES users(id),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO system_settings (key, value) VALUES ('agent_on_duty_email', '') ON CONFLICT (key) DO NOTHING;
 
 -- ---------- INDEXES ----------
 CREATE INDEX idx_restaurants_stop ON restaurants(stop_id);
