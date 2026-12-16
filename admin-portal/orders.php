@@ -132,7 +132,7 @@ include __DIR__ . '/includes/layout_top.php';
         <td><?= date('H:i, d M', strtotime($o['estimated_arrival'])) ?></td>
         <td>K<?= number_format((float) $o['total_amount'], 2) ?></td>
         <td>
-          <span class="badge badge-<?= $o['status'] ?>"><?= ucfirst(str_replace('_',' ',$o['status'])) ?></span>
+          <span class="badge badge-<?= $o['status'] ?>"><?= $o['status'] === 'placed' ? 'Pending Approval' : ucfirst(str_replace('_',' ',$o['status'])) ?></span>
           <?php if ($o['status'] === 'placed' && !empty($o['approval_code'])): ?>
             <div style="margin-top:6px;">
               <a href="approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" class="btn" style="padding:4px 10px;font-size:12px;">Approve Payment &rarr;</a>

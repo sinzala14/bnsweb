@@ -39,7 +39,13 @@ if ($restaurantFilter) {
     $restaurantName = $r->fetchColumn();
 }
 
-$total = array_sum(array_column($orders, 'total_amount'));
+$approvedStatuses = ['confirmed', 'preparing', 'ready', 'picked_up'];
+$total = 0.0;
+foreach ($orders as $ord) {
+    if (in_array($ord['status'], $approvedStatuses, true)) {
+        $total += (float) $ord['total_amount'];
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -75,13 +81,13 @@ $total = array_sum(array_column($orders, 'total_amount'));
         <td><?= htmlspecialchars($o['restaurant_name']) ?></td>
         <td><?= htmlspecialchars($o['stop_name']) ?></td>
         <td><?= date('d M Y, H:i', strtotime($o['created_at'])) ?></td>
-        <td><?= ucfirst(str_replace('_', ' ', $o['status'])) ?></td>
+        <td><?= $o['status'] === 'placed' ? 'Pending Approval' : ucfirst(str_replace('_', ' ', $o['status'])) ?></td>
         <td>K<?= number_format($o['total_amount'], 2) ?></td>
       </tr>
       <?php endforeach; ?>
       <?php if (!$orders): ?><tr><td colspan="7">No orders match this filter.</td></tr><?php endif; ?>
       <?php if ($orders): ?>
-      <tr class="total-row"><td colspan="6">Total</td><td>K<?= number_format($total, 2) ?></td></tr>
+      <tr class="total-row"><td colspan="6">Approved Revenue Total (excludes pending/cancelled)</td><td>K<?= number_format($total, 2) ?></td></tr>
       <?php endif; ?>
     </tbody>
   </table>

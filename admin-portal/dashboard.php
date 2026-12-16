@@ -4,26 +4,29 @@ require_once __DIR__ . '/includes/auth.php';
 admin_require_login();
 
 $pdo = admin_db();
+$approvedStatuses = "('confirmed','preparing','ready','picked_up')";
 $stats = [
-    'vendors' => $pdo->query('SELECT COUNT(*) FROM restaurants')->fetchColumn(),
-    'orders_today' => $pdo->query("SELECT COUNT(*) FROM orders WHERE created_at::date = CURRENT_DATE")->fetchColumn(),
-    'active_orders' => $pdo->query("SELECT COUNT(*) FROM orders WHERE status IN ('placed','confirmed','preparing','ready')")->fetchColumn(),
-    'gmv_today' => $pdo->query("SELECT COALESCE(SUM(total_amount),0) FROM orders WHERE created_at::date = CURRENT_DATE")->fetchColumn(),
+    'vendors'           => (int) $pdo->query('SELECT COUNT(*) FROM restaurants')->fetchColumn(),
+    'pending_approvals' => (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'placed'")->fetchColumn(),
+    'orders_today'      => (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE status IN {$approvedStatuses} AND COALESCE(approved_at, created_at)::date = CURRENT_DATE")->fetchColumn(),
+    'active_orders'     => (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE status IN ('confirmed','preparing','ready')")->fetchColumn(),
+    'gmv_today'         => (float) $pdo->query("SELECT COALESCE(SUM(total_amount),0) FROM orders WHERE status IN {$approvedStatuses} AND COALESCE(approved_at, created_at)::date = CURRENT_DATE")->fetchColumn(),
 ];
 $recentOrders = $pdo->query(
     "SELECT o.id, o.status, o.total_amount, o.estimated_arrival, r.name AS restaurant_name, s.name AS stop_name
      FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN stops s ON s.id = o.stop_id
-     ORDER BY o.created_at DESC LIMIT 8"
+     WHERE o.status IN {$approvedStatuses}
+     ORDER BY COALESCE(o.approved_at, o.created_at) DESC LIMIT 8"
 )->fetchAll();
 
-$pageTitle = 'Overview â€” BusNstay Admin';
+$pageTitle = 'Overview — BusNstay Admin';
 $active = 'dashboard';
 include __DIR__ . '/includes/layout_top.php';
 ?>
 <div class="page-header">
   <div>
     <h1>Overview</h1>
-    <p class="subtle">Signed in as <?= htmlspecialchars($_SESSION['admin_name']) ?></p>
+    <p class="subtle">Signed in as <?= htmlspecialchars($_SESSION['admin_name']) ?> &middot; Revenue &amp; order counts only include approved orders.</p>
   </div>
 </div>
 
@@ -39,29 +42,33 @@ include __DIR__ . '/includes/layout_top.php';
   <div class="stop"><div class="dot"></div><span class="label">Lusaka</span></div>
 </div>
 
-<div class="stat-grid">
-  <div class="stat-card"><div class="num"><?= $stats['vendors'] ?></div><div class="label">Vendors onboarded</div></div>
-  <div class="stat-card"><div class="num"><?= $stats['orders_today'] ?></div><div class="label">Orders today</div></div>
-  <div class="stat-card"><div class="num"><?= $stats['active_orders'] ?></div><div class="label">Active orders</div></div>
-  <div class="stat-card"><div class="num">K<?= number_format($stats['gmv_today'], 2) ?></div><div class="label">Revenue today</div></div>
+<div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+  <a href="approve_order.php" class="stat-card" style="text-decoration:none;border-color:<?= $stats['pending_approvals'] > 0 ? '#F97316' : 'var(--line)' ?>;">
+    <div class="num" style="color:<?= $stats['pending_approvals'] > 0 ? '#F97316' : 'inherit' ?>;"><?= $stats['pending_approvals'] ?></div>
+    <div class="label">Pending approval</div>
+  </a>
+  <div class="stat-card"><div class="num"><?= $stats['orders_today'] ?></div><div class="label">Approved orders today</div></div>
+  <div class="stat-card"><div class="num"><?= $stats['active_orders'] ?></div><div class="label">Active kitchen orders</div></div>
+  <div class="stat-card"><div class="num">K<?= number_format($stats['gmv_today'], 2) ?></div><div class="label">Approved revenue today</div></div>
+  <div class="stat-card"><div class="num"><?= $stats['vendors'] ?></div><div class="label">Restaurants</div></div>
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0;font-size:16px;">Recent orders</h2>
+  <h2 style="margin-top:0;font-size:16px;">Recent Approved Orders</h2>
   <table>
     <thead><tr><th>Order</th><th>Restaurant</th><th>Stop</th><th>ETA</th><th>Total</th><th>Status</th></tr></thead>
     <tbody>
       <?php foreach ($recentOrders as $o): ?>
       <tr>
-        <td>#<?= substr($o['id'], 0, 8) ?></td>
+        <td>#<?= strtoupper(substr($o['id'], 0, 8)) ?></td>
         <td><?= htmlspecialchars($o['restaurant_name']) ?></td>
         <td><?= htmlspecialchars($o['stop_name']) ?></td>
         <td><?= date('H:i, d M', strtotime($o['estimated_arrival'])) ?></td>
-        <td>K<?= number_format($o['total_amount'], 2) ?></td>
+        <td>K<?= number_format((float) $o['total_amount'], 2) ?></td>
         <td><span class="badge badge-<?= $o['status'] ?>"><?= ucfirst(str_replace('_',' ',$o['status'])) ?></span></td>
       </tr>
       <?php endforeach; ?>
-      <?php if (!$recentOrders): ?><tr><td colspan="6" class="subtle">No orders yet.</td></tr><?php endif; ?>
+      <?php if (!$recentOrders): ?><tr><td colspan="6" class="subtle">No approved orders yet.</td></tr><?php endif; ?>
     </tbody>
   </table>
 </div>
