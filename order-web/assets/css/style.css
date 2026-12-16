@@ -630,14 +630,18 @@ svg.ico-lg { width: 24px; height: 24px; }
 /* ---------- Styled iOS / Material File Upload Drop-Cards ---------- */
 .upload-card {
   position: relative;
-  display: flex;
+  display: flex !important;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 11px;
+  width: 100% !important;
+  max-width: 100%;
+  padding: 12px 13px;
   border-radius: 16px;
   border: 2px dashed rgba(37, 99, 235, 0.28);
   background: var(--field-bg);
   cursor: pointer;
+  overflow: hidden;
+  margin-bottom: 0 !important;
   transition: all 0.2s var(--ease);
 }
 
@@ -666,9 +670,9 @@ svg.ico-lg { width: 24px; height: 24px; }
 }
 
 .upload-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
   background: var(--white);
   color: var(--orange);
   display: flex;
@@ -693,12 +697,13 @@ svg.ico-lg { width: 24px; height: 24px; }
 .upload-text {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .upload-title {
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--blue-dark);
   white-space: nowrap;
   overflow: hidden;
@@ -706,16 +711,19 @@ svg.ico-lg { width: 24px; height: 24px; }
 }
 
 .upload-sub {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .upload-pill {
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 5px 9px;
   border-radius: 999px;
   background: var(--white);
   color: var(--blue);

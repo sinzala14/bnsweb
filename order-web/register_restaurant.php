@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web â€” Restaurant Partner Registration.
+ * busNstay Ordering Web Ã¢â‚¬â€ Restaurant Partner Registration.
  * Restaurants submit details + required Business Document & Owner ID for admin review,
  * and can download the busNstay Restaurant App immediately while awaiting approval.
  */
@@ -118,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $submittedRestaurant = $restName;
 
                 // Send "Application Received" email via Resend with app download link (code is sent ONLY after admin approves)
-                $subject = "busNstay Partner Application Received â€” {$restName}";
+                $subject = "busNstay Partner Application Received Ã¢â‚¬â€ {$restName}";
                 $safeRest = htmlspecialchars($restName, ENT_QUOTES, 'UTF-8');
                 $safeDl   = htmlspecialchars($appDownloadUrl, ENT_QUOTES, 'UTF-8');
                 $html = <<<HTML
@@ -158,9 +158,9 @@ HTML;
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay â€” Register Restaurant</title>
+  <title>busNstay Ã¢â‚¬â€ Register Restaurant</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=7">
+  <link rel="stylesheet" href="assets/css/style.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -313,7 +313,7 @@ HTML;
       card.classList.add('has-file');
       title.textContent = file.name;
       const mb = (file.size / (1024 * 1024)).toFixed(2);
-      sub.textContent = (file.type === 'application/pdf' ? 'PDF Document' : 'Image Ready') + ' · ' + mb + ' MB';
+      sub.textContent = (file.type === 'application/pdf' ? 'PDF Document' : 'Image Ready') + ' Â· ' + mb + ' MB';
       pill.textContent = 'Ready';
 
       if (file.type && file.type.startsWith('image/')) {

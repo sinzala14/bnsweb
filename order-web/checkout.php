@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Mobile-First Checkout.
+ * busNstay Ordering Web â€” Mobile-First Checkout.
  * Supports:
  *   - Ordering from any stop before the destination stop (bidirectional)
  *   - Live GPS "Use My Location" + Google Maps Distance Matrix / 90 km/h bus speed limit ETA
@@ -52,7 +52,7 @@ $defaultDeparture = date('Y-m-d\TH:i');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     if ($agentDutyEmail === '') {
-        $error = 'Ordering is currently paused — no agent is on duty right now.';
+        $error = 'Ordering is currently paused â€” no agent is on duty right now.';
     } elseif (!$user) {
         header('Location: auth.php?mode=register&next=checkout.php');
         exit;
@@ -213,8 +213,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             }
 
             $histNote = $checkoutType === 'whatsapp'
-                ? 'Web order placed via WhatsApp — awaiting admin payment verification'
-                : 'Web order placed via Mobile Money — awaiting admin payment verification';
+                ? 'Web order placed via WhatsApp â€” awaiting admin payment verification'
+                : 'Web order placed via Mobile Money â€” awaiting admin payment verification';
 
             $pdo->prepare(
                 "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -271,9 +271,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay — Checkout</title>
+  <title>busNstay â€” Checkout</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=6">
+  <link rel="stylesheet" href="assets/css/style.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -381,12 +381,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
               <?php endif; ?>
 
               <div class="form-row">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
                   <label for="origin_stop_id" style="margin:0;">
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
-                    Where are you now? *
+                    From (Your Current Stop) *
                   </label>
-                  <button type="button" id="gpsBtn" onclick="useLiveLocation()" style="background:var(--blue-soft);color:var(--blue);border:none;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+                  <button type="button" id="gpsBtn" onclick="useLiveLocation()" style="background:var(--blue-soft);color:var(--blue);border:none;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
                     Use GPS
                   </button>
@@ -398,6 +398,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                     </option>
                   <?php endforeach; ?>
                 </select>
+              </div>
+
+              <div class="form-row">
+                <label>
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 2v7c0 1.7 1.3 3 3 3h1v10M7 2v7M17 2v20M17 2c2.2 0 4 1.8 4 4v5h-4"/></svg>
+                  Buying Food At (Pickup Stop)
+                </label>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--field-bg);padding:12px 14px;border-radius:14px;">
+                  <div>
+                    <strong style="color:var(--blue-dark);"><?= h($cart['stop_name']) ?></strong>
+                    <span class="subtle" style="text-transform:capitalize;"> &middot; <?= h($cart['restaurant_name']) ?></span>
+                  </div>
+                  <a href="index.php" style="font-size:12px;font-weight:700;color:var(--orange);white-space:nowrap;">Change Stop</a>
+                </div>
               </div>
 
               <div id="sameStopWarning" class="info-box orange" style="display:none;flex-direction:column;align-items:flex-start;gap:8px;">
@@ -499,6 +513,87 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
   <script>
     const destStopId = <?= json_encode($cart['stop_id'] ?? '') ?>;
     const prepMinutes = <?= (int) $restaurantPrepMin ?>;
+    const allStopsData = <?= json_encode(array_values($allStops)) ?>;
+    const BUS_SPEED_KMH = 90;
+
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const toRad = (d) => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function renderEtaUi(data) {
+      const out = document.getElementById('etaPreviewText');
+      const meta = document.getElementById('etaMetaText');
+      const warnBox = document.getElementById('sameStopWarning');
+      const warnTxt = document.getElementById('sameStopWarningText');
+      const sugRow = document.getElementById('suggestedStopsRow');
+
+      if (out) out.textContent = data.eta_display;
+      if (meta) {
+        const hrs = Math.floor(data.travel_minutes / 60);
+        const mins = data.travel_minutes % 60;
+        const durStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`;
+        const srcLabel = data.source === 'google_maps' ? 'Google Maps' : `${data.speed_limit_kmh} km/h bus avg`;
+        meta.textContent = `${data.origin_label} â†’ ${data.dest_stop_name} Â· ${data.distance_km} km (${durStr}, ${srcLabel})`;
+      }
+
+      if (warnBox && warnTxt && sugRow) {
+        if (data.too_close && data.warning) {
+          warnTxt.textContent = data.warning;
+          sugRow.innerHTML = '';
+          (data.suggested_stops || []).forEach((s) => {
+            const a = document.createElement('a');
+            a.href = 'index.php?stop_id=' + encodeURIComponent(s.id);
+            a.className = 'chip';
+            a.style.padding = '5px 10px';
+            a.style.fontSize = '12px';
+            a.textContent = 'Order at ' + s.name + ' â†’';
+            sugRow.appendChild(a);
+          });
+          warnBox.style.display = 'flex';
+        } else {
+          warnBox.style.display = 'none';
+        }
+      }
+    }
+
+    function computeLocalStopEta() {
+      const dest = allStopsData.find((s) => s.id === destStopId);
+      const originId = document.getElementById('origin_stop_id')?.value || '';
+      const orig = allStopsData.find((s) => s.id === originId);
+      if (!dest || !orig) return;
+
+      const depVal = document.getElementById('departure_time')?.value;
+      const baseDate = depVal ? new Date(depVal) : new Date();
+      let distKm = 0;
+      const sameStop = orig.id === dest.id;
+      if (!sameStop) {
+        if (orig.corridor_km !== null && dest.corridor_km !== null) {
+          distKm = Math.round(Math.abs(Number(dest.corridor_km) - Number(orig.corridor_km)) * 10) / 10;
+        } else {
+          distKm = Math.round(haversineKm(Number(orig.latitude), Number(orig.longitude), Number(dest.latitude), Number(dest.longitude)) * 1.18 * 10) / 10;
+        }
+      }
+      const travelMinutes = Math.round((distKm / BUS_SPEED_KMH) * 60);
+      const eta = new Date(baseDate.getTime() + travelMinutes * 60000);
+      const etaDisplay = eta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' +
+                         eta.toLocaleDateString([], { day: '2-digit', month: 'short' });
+      const tooClose = sameStop || travelMinutes < prepMinutes;
+      renderEtaUi({
+        origin_label: orig.name,
+        dest_stop_name: dest.name,
+        distance_km: distKm,
+        speed_limit_kmh: BUS_SPEED_KMH,
+        travel_minutes: travelMinutes,
+        eta_display: etaDisplay,
+        source: 'distance_table',
+        too_close: tooClose,
+        warning: tooClose ? `You selected ${dest.name} â€” due to kitchen prep time (~${prepMinutes} min), choose a restaurant at an upcoming stop ahead or a location within your area.` : null,
+        suggested_stops: allStopsData.filter((s) => s.id !== dest.id).slice(0, 5),
+      });
+    }
 
     function selectCheckout(type) {
       document.getElementById('optWhatsapp')?.classList.toggle('selected', type === 'whatsapp');
@@ -514,6 +609,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       const lng = document.getElementById('traveler_lng');
       if (lat) lat.value = '';
       if (lng) lng.value = '';
+      const btn = document.getElementById('gpsBtn');
+      if (btn) btn.textContent = 'Use GPS';
       refreshEta();
     }
 
@@ -543,9 +640,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       if (!destStopId) return;
       const lat = document.getElementById('traveler_lat')?.value || '';
       const lng = document.getElementById('traveler_lng')?.value || '';
+
+      // Instant local calculation for stop-to-stop selection (zero lag)
+      if (!lat || !lng) {
+        computeLocalStopEta();
+      }
+
       const originStopId = document.getElementById('origin_stop_id')?.value || '';
       const dep = document.getElementById('departure_time')?.value || '';
-
       const params = new URLSearchParams({
         dest_stop_id: destStopId,
         prep_minutes: String(prepMinutes),
@@ -561,41 +663,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       try {
         const res = await fetch('api/eta_estimate.php?' + params.toString());
         const data = await res.json();
-        if (!data.success) return;
-
-        const out = document.getElementById('etaPreviewText');
-        const meta = document.getElementById('etaMetaText');
-        const warnBox = document.getElementById('sameStopWarning');
-        const warnTxt = document.getElementById('sameStopWarningText');
-        const sugRow = document.getElementById('suggestedStopsRow');
-
-        if (out) out.textContent = data.eta_display;
-        if (meta) {
-          const hrs = Math.floor(data.travel_minutes / 60);
-          const mins = data.travel_minutes % 60;
-          const durStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`;
-          const srcLabel = data.source === 'google_maps' ? 'Google Maps' : `${data.speed_limit_kmh} km/h bus avg`;
-          meta.textContent = `${data.origin_label} → ${data.dest_stop_name} · ${data.distance_km} km (${durStr}, ${srcLabel})`;
-        }
-
-        if (warnBox && warnTxt && sugRow) {
-          if (data.too_close && data.warning) {
-            warnTxt.textContent = data.warning;
-            sugRow.innerHTML = '';
-            (data.suggested_stops || []).forEach((s) => {
-              const a = document.createElement('a');
-              a.href = 'index.php?stop_id=' + encodeURIComponent(s.id);
-              a.className = 'chip';
-              a.style.padding = '5px 10px';
-              a.style.fontSize = '12px';
-              a.textContent = 'Order at ' + s.name + ' →';
-              sugRow.appendChild(a);
-            });
-            warnBox.style.display = 'flex';
-          } else {
-            warnBox.style.display = 'none';
-          }
-        }
+        if (data.success) renderEtaUi(data);
       } catch (e) {}
     }
 
