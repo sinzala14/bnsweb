@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Allow: /order-web/index.php
+Allow: /order-web/assets/
+
+Disallow: /admin-portal/
+Disallow: /backend/
+Disallow: /database/
+Disallow: /restaurant-portal/
+Disallow: /order-web/api/
+Disallow: /order-web/includes/
+Disallow: /order-web/checkout.php
+Disallow: /order-web/order_confirmation.php
+Disallow: /order-web/track.php
+Disallow: /order-web/auth.php
+Disallow: /order-web/verify_email.php
+Disallow: /order-web/reset_password.php
+Disallow: /order-web/logout.php
