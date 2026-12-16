@@ -70,9 +70,29 @@ define(
 // or Mobile Money payments to this number, then admin approves via code/link.
 define('WHATSAPP_ORDER_NUMBER', getenv('WHATSAPP_ORDER_NUMBER') ?: '+260761540501');
 define('ADMIN_MOMO_NUMBER', getenv('ADMIN_MOMO_NUMBER') ?: '+260761540501');
-$isLocalHost = isset($_SERVER['HTTP_HOST']) && str_starts_with($_SERVER['HTTP_HOST'], 'localhost');
-define('ADMIN_PORTAL_URL', rtrim(getenv('ADMIN_PORTAL_URL') ?: ($isLocalHost ? 'http://localhost:8081' : 'https://boigrify.store/admin-portal'), '/'));
-define('ORDER_WEB_URL', rtrim(getenv('ORDER_WEB_URL') ?: ($isLocalHost ? 'http://localhost:8083' : 'https://boigrify.store/order-web'), '/'));
+
+$reqHost = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? ($_SERVER['HTTP_HOST'] ?? '');
+$isLocalHost = $reqHost !== '' && (str_starts_with($reqHost, 'localhost') || str_starts_with($reqHost, '127.0.0.1'));
+$reqScheme = (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
+    || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    ? 'https'
+    : ($isLocalHost ? 'http' : 'https');
+
+$envAdminUrl = trim((string) (getenv('ADMIN_PORTAL_URL') ?: ''));
+if ($envAdminUrl === '' || str_contains($envAdminUrl, 'yourdomain.com') || (!$isLocalHost && str_contains($envAdminUrl, 'localhost'))) {
+    $envAdminUrl = $isLocalHost
+        ? 'http://localhost:8081'
+        : ($reqHost !== '' ? "{$reqScheme}://{$reqHost}/admin-portal" : 'https://boigrify.store/admin-portal');
+}
+define('ADMIN_PORTAL_URL', rtrim($envAdminUrl, '/'));
+
+$envOrderUrl = trim((string) (getenv('ORDER_WEB_URL') ?: ''));
+if ($envOrderUrl === '' || str_contains($envOrderUrl, 'yourdomain.com') || (!$isLocalHost && str_contains($envOrderUrl, 'localhost'))) {
+    $envOrderUrl = $isLocalHost
+        ? 'http://localhost:8083'
+        : ($reqHost !== '' ? "{$reqScheme}://{$reqHost}/order-web" : 'https://boigrify.store/order-web');
+}
+define('ORDER_WEB_URL', rtrim($envOrderUrl, '/'));
 
 // ---------- EMAIL (RESEND) ----------
 define('RESEND_API_KEY', getenv('RESEND_API_KEY') ?: '');
