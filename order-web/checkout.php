@@ -381,16 +381,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
               <?php endif; ?>
 
               <div class="form-row">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-                  <label for="origin_stop_id" style="margin:0;">
-                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
-                    From (Your Current Stop) *
-                  </label>
-                  <button type="button" id="gpsBtn" onclick="useLiveLocation()" style="background:var(--blue-soft);color:var(--blue);border:none;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-                    <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-                    Use GPS
-                  </button>
-                </div>
+                <label for="origin_stop_id">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
+                  From (Your Current Stop) *
+                </label>
                 <select id="origin_stop_id" name="origin_stop_id" onchange="clearGpsAndEstimate()">
                   <?php foreach ($allStops as $s): ?>
                     <option value="<?= h($s['id']) ?>" <?= ($_POST['origin_stop_id'] ?? $defaultOriginStopId) === $s['id'] ? 'selected' : '' ?>>
@@ -398,6 +392,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                     </option>
                   <?php endforeach; ?>
                 </select>
+                <button type="button" id="gpsBtn" class="btn btn-outline btn-sm" onclick="useLiveLocation()" style="width:100%;margin-top:8px;color:var(--blue);border-color:rgba(37,99,235,0.28);background:var(--blue-soft);">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                  <span id="gpsBtnLabel">Use My Current Location (GPS)</span>
+                </button>
               </div>
 
               <div class="form-row">
@@ -604,33 +602,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       if (r) r.checked = true;
     }
 
+    function setGpsButtonState(state, label) {
+      const btn = document.getElementById('gpsBtn');
+      const lbl = document.getElementById('gpsBtnLabel');
+      if (lbl) lbl.textContent = label;
+      if (!btn) return;
+      if (state === 'active') {
+        btn.style.background = 'var(--green-soft)';
+        btn.style.color = 'var(--green)';
+        btn.style.borderColor = 'var(--green)';
+      } else {
+        btn.style.background = 'var(--blue-soft)';
+        btn.style.color = 'var(--blue)';
+        btn.style.borderColor = 'rgba(37,99,235,0.28)';
+      }
+    }
+
     function clearGpsAndEstimate() {
       const lat = document.getElementById('traveler_lat');
       const lng = document.getElementById('traveler_lng');
       if (lat) lat.value = '';
       if (lng) lng.value = '';
-      const btn = document.getElementById('gpsBtn');
-      if (btn) btn.textContent = 'Use GPS';
+      setGpsButtonState('idle', 'Use My Current Location (GPS)');
       refreshEta();
     }
 
     function useLiveLocation() {
-      const btn = document.getElementById('gpsBtn');
       if (!navigator.geolocation) {
         alert('GPS is not supported on this browser. Please choose your current stop from the list.');
         return;
       }
-      if (btn) btn.textContent = 'Locating...';
+      setGpsButtonState('idle', 'Finding your GPS location...');
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           document.getElementById('traveler_lat').value = pos.coords.latitude.toFixed(6);
           document.getElementById('traveler_lng').value = pos.coords.longitude.toFixed(6);
-          if (btn) btn.textContent = 'GPS Active';
+          setGpsButtonState('active', 'GPS Location Active (Tap to Refresh)');
           refreshEta();
         },
         () => {
-          if (btn) btn.textContent = 'Use GPS';
-          alert('Could not access GPS location. Please choose your current stop manually.');
+          setGpsButtonState('idle', 'Use My Current Location (GPS)');
+          alert('Could not access GPS location. Please allow location access or choose your stop above.');
         },
         { enableHighAccuracy: true, timeout: 10000 }
       );
