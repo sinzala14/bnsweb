@@ -160,7 +160,7 @@ HTML;
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>busNstay â€” Register Restaurant</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=6">
+  <link rel="stylesheet" href="assets/css/style.css?v=7">
 </head>
 <body>
   <header class="topbar">
@@ -262,13 +262,33 @@ HTML;
           </div>
 
           <div class="form-row">
-            <label for="business_doc">Business Registration / License Document *</label>
-            <input type="file" id="business_doc" name="business_doc" required accept=".jpg,.jpeg,.png,.webp,.pdf,.jfif" style="padding:10px 12px;height:auto;">
+            <label>Business Registration / License Document *</label>
+            <label class="upload-card" id="card_business_doc">
+              <input type="file" id="business_doc" name="business_doc" required accept=".jpg,.jpeg,.png,.webp,.pdf,.jfif" onchange="previewUpload(this, 'business_doc')">
+              <div class="upload-icon" id="icon_business_doc">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg>
+              </div>
+              <div class="upload-text">
+                <div class="upload-title" id="title_business_doc">Tap to upload Business Document</div>
+                <div class="upload-sub" id="sub_business_doc">PACRA / License &middot; JPG, PNG, PDF</div>
+              </div>
+              <span class="upload-pill" id="pill_business_doc">Choose</span>
+            </label>
           </div>
 
           <div class="form-row">
-            <label for="owner_id_doc">Owner National ID (NRC / Passport) *</label>
-            <input type="file" id="owner_id_doc" name="owner_id_doc" required accept=".jpg,.jpeg,.png,.webp,.pdf,.jfif" style="padding:10px 12px;height:auto;">
+            <label>Owner National ID (NRC / Passport) *</label>
+            <label class="upload-card" id="card_owner_id_doc">
+              <input type="file" id="owner_id_doc" name="owner_id_doc" required accept=".jpg,.jpeg,.png,.webp,.pdf,.jfif" onchange="previewUpload(this, 'owner_id_doc')">
+              <div class="upload-icon" id="icon_owner_id_doc">
+                <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M14 10h4M14 14h4M6 16c.8-1.2 1.8-1.8 3-1.8s2.2.6 3 1.8"/></svg>
+              </div>
+              <div class="upload-text">
+                <div class="upload-title" id="title_owner_id_doc">Tap to upload National ID</div>
+                <div class="upload-sub" id="sub_owner_id_doc">NRC or Passport &middot; JPG, PNG, PDF</div>
+              </div>
+              <span class="upload-pill" id="pill_owner_id_doc">Choose</span>
+            </label>
           </div>
 
           <button type="submit" class="btn" style="width:100%;font-size:15px;">
@@ -279,5 +299,33 @@ HTML;
       </div>
     <?php endif; ?>
   </main>
+
+  <script>
+    function previewUpload(input, key) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const card  = document.getElementById('card_' + key);
+      const title = document.getElementById('title_' + key);
+      const sub   = document.getElementById('sub_' + key);
+      const pill  = document.getElementById('pill_' + key);
+      const icon  = document.getElementById('icon_' + key);
+
+      card.classList.add('has-file');
+      title.textContent = file.name;
+      const mb = (file.size / (1024 * 1024)).toFixed(2);
+      sub.textContent = (file.type === 'application/pdf' ? 'PDF Document' : 'Image Ready') + ' · ' + mb + ' MB';
+      pill.textContent = 'Ready';
+
+      if (file.type && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          icon.innerHTML = '<img src="' + e.target.result + '" alt="Preview">';
+        };
+        reader.readAsDataURL(file);
+      } else {
+        icon.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>';
+      }
+    }
+  </script>
 </body>
 </html>

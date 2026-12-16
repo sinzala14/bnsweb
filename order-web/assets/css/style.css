@@ -627,6 +627,106 @@ svg.ico-lg { width: 24px; height: 24px; }
   background: var(--orange-soft);
 }
 
+/* ---------- Styled iOS / Material File Upload Drop-Cards ---------- */
+.upload-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 2px dashed rgba(37, 99, 235, 0.28);
+  background: var(--field-bg);
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+}
+
+.upload-card:hover {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.upload-card:active {
+  transform: scale(0.98);
+}
+
+.upload-card.has-file {
+  border-style: solid;
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.upload-card input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.upload-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--orange);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.upload-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.upload-card.has-file .upload-icon {
+  color: var(--green);
+}
+
+.upload-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.upload-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--blue-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upload-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.upload-pill {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--blue);
+  box-shadow: var(--shadow-sm);
+}
+
+.upload-card.has-file .upload-pill {
+  background: var(--green);
+  color: var(--white);
+}
+
 .cat-chip {
   position: absolute;
   top: 8px;
