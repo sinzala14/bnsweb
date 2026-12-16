@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web Ã¢â‚¬â€ Mobile-First Live Order Tracker & Cross-Device My Orders.
+ * busNstay Ordering Web ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Mobile-First Live Order Tracker & Cross-Device My Orders.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
@@ -86,9 +86,9 @@ $orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay Ã¢â‚¬â€ Track</title>
+  <title>busNstay ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Track</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=4">
+  <link rel="stylesheet" href="assets/css/style.css?v=5">
 </head>
 <body>
   <header class="topbar">
