@@ -59,7 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     }
 
     if ($error === '') {
-        $busName      = trim($_POST['bus_name'] ?? '');
+        $busCompany   = trim($_POST['bus_name'] ?? '');
+        $busPlate     = strtoupper(trim($_POST['bus_plate'] ?? ''));
+        $busName      = ($busCompany !== '' && $busPlate !== '') ? "{$busCompany} ({$busPlate})" : $busCompany;
         $departureRaw = trim($_POST['departure_time'] ?? '');
         $originStopId = trim($_POST['origin_stop_id'] ?? '');
         $travelerLat  = isset($_POST['traveler_lat']) && is_numeric($_POST['traveler_lat']) ? (float) $_POST['traveler_lat'] : null;
@@ -69,8 +71,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         $momoNetwork  = $_POST['momo_network'] ?? 'mtn_momo';
         $paymentPhone = trim($_POST['payment_phone'] ?? '');
 
-        if ($busName === '' || $departureRaw === '') {
-            $error = 'Enter your bus name and departure time.';
+        if ($busCompany === '' || $busPlate === '' || $departureRaw === '') {
+            $error = 'Enter your bus name, number plate, and departure time.';
         } elseif ($checkoutType === 'mobile_money' && $paymentPhone === '') {
             $error = 'Enter your Mobile Money phone number.';
         } else {
@@ -234,6 +236,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             )->execute([$orderId, $paymentMethod, $grandTotal, $txRef, json_encode($payload)]);
 
             $pdo->commit();
+            if ($busPlate !== '') {
+                try {
+                    $pdo->prepare('UPDATE orders SET bus_plate = ? WHERE id = ?')->execute([$busPlate, $orderId]);
+                } catch (Throwable $e) {
+                    // Safe fallback if migration 015 hasn't been executed yet; bus_name already includes the plate.
+                }
+            }
             cart_clear();
 
             $emailItems = array_map(static fn($li) => [
@@ -424,17 +433,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                 <div class="form-row">
                   <label for="bus_name">
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M3 10h18M7 18v2M17 18v2"/></svg>
-                    Bus *
+                    Bus Name *
                   </label>
                   <input type="text" id="bus_name" name="bus_name" required placeholder="Mazhandu / Power Tools" value="<?= h($_POST['bus_name'] ?? '') ?>">
                 </div>
                 <div class="form-row">
-                  <label for="departure_time">
-                    <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                    Departure *
+                  <label for="bus_plate">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h.01M18 12h.01M9 12h6"/></svg>
+                    Number Plate *
                   </label>
-                  <input type="datetime-local" id="departure_time" name="departure_time" required value="<?= h($_POST['departure_time'] ?? $defaultDeparture) ?>" onchange="refreshEta()">
+                  <input type="text" id="bus_plate" name="bus_plate" required placeholder="e.g. BAZ 4821" style="text-transform:uppercase;font-weight:700;letter-spacing:0.05em;" value="<?= h($_POST['bus_plate'] ?? '') ?>">
                 </div>
+              </div>
+
+              <div class="form-row">
+                <label for="departure_time">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                  Departure Time *
+                </label>
+                <input type="datetime-local" id="departure_time" name="departure_time" required value="<?= h($_POST['departure_time'] ?? $defaultDeparture) ?>" onchange="refreshEta()">
               </div>
 
               <div class="info-box" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">

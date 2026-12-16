@@ -98,6 +98,7 @@ CREATE TABLE orders (
     traveler_lat          DOUBLE PRECISION,             -- GOOGLE MAPS PLACEHOLDER: traveler's live position (optional)
     traveler_lng          DOUBLE PRECISION,
     bus_name              VARCHAR(150),
+    bus_plate             VARCHAR(40),
     order_summary         TEXT,
     customer_time_track   TIMESTAMPTZ,          -- when the customer says the bus left Livingstone
     estimated_arrival     TIMESTAMPTZ NOT NULL,

@@ -14,6 +14,7 @@ require_once __DIR__ . '/TestPaymentProvider.php';
 class PaymentGateway {
     private const PROVIDERS = [
         'test_payment' => TestPaymentProvider::class,
+        'whatsapp'     => TestPaymentProvider::class,
         'airtel_money' => AirtelMoneyProvider::class,
         'mtn_momo'     => MtnMomoProvider::class,
         'card'         => BankApiProvider::class,

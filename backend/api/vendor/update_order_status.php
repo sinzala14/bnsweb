@@ -1,8 +1,8 @@
 <?php
 /**
  * One-tap vendor status update: placed/confirmed -> preparing -> ready -> picked_up.
- * On picked_up, triggers vendor payout through whichever direct provider
- * handled the original charge (see backend/modules/payment/PaymentGateway.php).
+ * On picked_up, marks payment paid_out (and triggers automated payout only for
+ * automated gateway charges; manual WhatsApp / admin-approved orders are settled directly).
  *
  * PATCH /api/orders/status   body: { order_id, status, note? }
  */
@@ -17,13 +17,13 @@ $orderId = $in['order_id'] ?? null;
 $newStatus = $in['status'] ?? null;
 
 $allowed = ['confirmed', 'preparing', 'ready', 'picked_up', 'cancelled'];
-if (!$orderId || !in_array($newStatus, $allowed)) {
+if (!$orderId || !in_array($newStatus, $allowed, true)) {
     json_error('order_id and a valid status are required');
 }
 
 $pdo = get_db();
 $stmt = $pdo->prepare(
-    'SELECT o.id, o.total_amount, o.commission_amount, r.owner_user_id, p.method AS payment_method
+    'SELECT o.id, o.total_amount, o.commission_amount, o.approval_code, r.owner_user_id, p.method AS payment_method
      FROM orders o
      JOIN restaurants r ON r.id = o.restaurant_id
      LEFT JOIN payments p ON p.order_id = o.id
@@ -39,15 +39,20 @@ $pdo->prepare('INSERT INTO order_status_history (order_id, status, changed_by, n
     ->execute([$orderId, $newStatus, $claims['sub'], $in['note'] ?? null]);
 
 if ($newStatus === 'picked_up') {
-    $payout = $order['total_amount'] - $order['commission_amount'];
-    // Pay the vendor now that escrow can be released, via whichever
-    // provider handled the original charge.
-    $provider = PaymentGateway::forMethod($order['payment_method'] ?? 'mtn_momo');
-    $provider->payoutVendor($claims['sub'], $payout);
+    $payout = (float) $order['total_amount'] - (float) $order['commission_amount'];
+    $method = (string) ($order['payment_method'] ?? 'whatsapp');
+
+    // Only attempt automated provider payout if not a manual admin-approved web order
+    if (empty($order['approval_code']) && $method !== 'whatsapp') {
+        try {
+            $provider = PaymentGateway::forMethod($method);
+            $provider->payoutVendor($claims['sub'], $payout);
+        } catch (Throwable $e) {
+            error_log('[PAYOUT WARNING] Order ' . $orderId . ': ' . $e->getMessage());
+        }
+    }
+
     $pdo->prepare("UPDATE payments SET status = 'paid_out', updated_at = now() WHERE order_id = ?")->execute([$orderId]);
 }
-
-// FIREBASE PLACEHOLDER: push the new status to the traveler's device in real time.
-// firebase_send_push($travelerDeviceToken, 'Order update', "Your order is now: $newStatus");
 
 json_success(['order_id' => $orderId, 'status' => $newStatus], 'Status updated');
