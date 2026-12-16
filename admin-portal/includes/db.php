@@ -2,7 +2,7 @@
 /**
  * Admin portal DB connection (same PostgreSQL database as the API).
  * Reuses the backend's .env loader/file so you only maintain one copy of
- * DB_HOST/DB_USER/etc — see backend/.env.
+ * DB_HOST/DB_USER/etc â€” see backend/.env.
  */
 require_once __DIR__ . '/../../backend/includes/env_loader.php';
 require_once __DIR__ . '/../../backend/config/config.php';

@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (($_POST['action'] ?? '') === 'approve') {
         $pdo->prepare("UPDATE restaurants SET approval_status = 'approved', rejection_reason = NULL WHERE id = ?")
             ->execute([$_POST['restaurant_id']]);
-        $message = 'Restaurant approved — it\'s now live for travelers.';
+        $message = 'Restaurant approved â€” it\'s now live for travelers.';
     } elseif (($_POST['action'] ?? '') === 'reject') {
         $pdo->prepare("UPDATE restaurants SET approval_status = 'rejected', rejection_reason = ? WHERE id = ?")
             ->execute([$_POST['reason'] ?: null, $_POST['restaurant_id']]);
@@ -23,7 +23,7 @@ $pending = $pdo->query(
      WHERE r.approval_status = 'pending' ORDER BY r.created_at ASC"
 )->fetchAll();
 
-$pageTitle = 'Pending Restaurants — BusNstay Admin';
+$pageTitle = 'Pending Restaurants â€” BusNstay Admin';
 $active = 'pending';
 include __DIR__ . '/includes/layout_top.php';
 ?>

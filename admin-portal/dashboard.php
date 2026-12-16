@@ -16,7 +16,7 @@ $recentOrders = $pdo->query(
      ORDER BY o.created_at DESC LIMIT 8"
 )->fetchAll();
 
-$pageTitle = 'Overview — BusNstay Admin';
+$pageTitle = 'Overview â€” BusNstay Admin';
 $active = 'dashboard';
 include __DIR__ . '/includes/layout_top.php';
 ?>

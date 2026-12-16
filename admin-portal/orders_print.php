@@ -1,6 +1,6 @@
 <?php
 /**
- * Print-friendly order report — opened in a new tab from orders.php's
+ * Print-friendly order report â€” opened in a new tab from orders.php's
  * "Print / Save as PDF" link. Uses the browser's own print dialog (which
  * every browser can save as a PDF) rather than a server-side PDF library,
  * so there's no extra dependency to install.
@@ -60,10 +60,10 @@ $total = array_sum(array_column($orders, 'total_amount'));
 </head>
 <body>
   <div class="print-bar"><button onclick="window.print()">Print / Save as PDF</button></div>
-  <h1>BusNstay Order Report<?= $restaurantName ? ' — ' . htmlspecialchars($restaurantName) : '' ?></h1>
+  <h1>BusNstay Order Report<?= $restaurantName ? ' â€” ' . htmlspecialchars($restaurantName) : '' ?></h1>
   <div class="meta">
-    <?= $dateFilter ? 'Date: ' . htmlspecialchars($dateFilter) . ' • ' : '' ?>
-    <?= count($orders) ?> orders • Generated <?= date('d M Y, H:i') ?>
+    <?= $dateFilter ? 'Date: ' . htmlspecialchars($dateFilter) . ' â€¢ ' : '' ?>
+    <?= count($orders) ?> orders â€¢ Generated <?= date('d M Y, H:i') ?>
   </div>
   <table>
     <thead><tr><th>Order</th><th>Traveler</th><th>Restaurant</th><th>Stop</th><th>Date</th><th>Status</th><th>Total</th></tr></thead>

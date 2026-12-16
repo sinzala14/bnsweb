@@ -70,7 +70,8 @@ define(
 // or Mobile Money payments to this number, then admin approves via code/link.
 define('WHATSAPP_ORDER_NUMBER', getenv('WHATSAPP_ORDER_NUMBER') ?: '+260761540501');
 define('ADMIN_MOMO_NUMBER', getenv('ADMIN_MOMO_NUMBER') ?: '+260761540501');
-define('ADMIN_PORTAL_URL', rtrim(getenv('ADMIN_PORTAL_URL') ?: 'http://localhost:8081', '/'));
-define('ORDER_WEB_URL', rtrim(getenv('ORDER_WEB_URL') ?: 'http://localhost:8083', '/'));
+$isLocalHost = isset($_SERVER['HTTP_HOST']) && str_starts_with($_SERVER['HTTP_HOST'], 'localhost');
+define('ADMIN_PORTAL_URL', rtrim(getenv('ADMIN_PORTAL_URL') ?: ($isLocalHost ? 'http://localhost:8081' : 'https://boigrify.store/admin-portal'), '/'));
+define('ORDER_WEB_URL', rtrim(getenv('ORDER_WEB_URL') ?: ($isLocalHost ? 'http://localhost:8083' : 'https://boigrify.store/order-web'), '/'));
 
 

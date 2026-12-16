@@ -1,6 +1,6 @@
 <?php
 /**
- * Admin Console — Manual Payment Approval (Gateway Bypass while Broadpay is pending).
+ * Admin Console â€” Manual Payment Approval (Gateway Bypass while Broadpay is pending).
  *
  * Reached either:
  *   1. Via the WhatsApp Quick Link: /approve_order.php?order_id=<ORDER_UUID>
@@ -68,9 +68,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      WHERE order_id = ?"
                 )->execute([$paymentRef, $orderId]);
 
-                $note = 'Payment verified by admin (Code: ' . ($expectedCode ?: 'N/A') . ') — payment gateway bypassed, order sent to restaurant';
+                $note = 'Payment verified by admin (Code: ' . ($expectedCode ?: 'N/A') . ') â€” payment gateway bypassed, order sent to restaurant';
                 if ($paymentRef !== '') {
-                    $note .= ' — Ref: ' . $paymentRef;
+                    $note .= ' â€” Ref: ' . $paymentRef;
                 }
                 $pdo->prepare(
                     "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -100,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )->execute([
                     $orderId,
                     $_SESSION['admin_id'],
-                    'Order cancelled by admin (payment not received)' . ($paymentRef ? ' — ' . $paymentRef : ''),
+                    'Order cancelled by admin (payment not received)' . ($paymentRef ? ' â€” ' . $paymentRef : ''),
                 ]);
 
                 $pdo->commit();
@@ -170,7 +170,7 @@ $pendingOrders = $pdo->query(
      LIMIT 50"
 )->fetchAll();
 
-$pageTitle = 'Approve Payments — BusNstay Admin';
+$pageTitle = 'Approve Payments â€” BusNstay Admin';
 $active = 'approve_order';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -202,7 +202,7 @@ include __DIR__ . '/includes/layout_top.php';
     </div>
     <button type="submit" class="btn">Find Order</button>
     <?php if ($lookupInput || $orderIdParam): ?>
-      <a href="/approve_order.php" class="btn btn-outline">Clear</a>
+      <a href="approve_order.php" class="btn btn-outline">Clear</a>
     <?php endif; ?>
   </form>
 </div>
@@ -364,7 +364,7 @@ include __DIR__ . '/includes/layout_top.php';
           <td><?= htmlspecialchars(strtoupper(str_replace('_', ' ', $po['payment_channel'] ?: $po['payment_method'] ?: 'whatsapp'))) ?></td>
           <td><strong>K<?= number_format((float) $po['total_amount'], 2) ?></strong></td>
           <td>
-            <a href="/approve_order.php?order_id=<?= rawurlencode($po['id']) ?>" class="btn">Review &amp; Approve</a>
+            <a href="approve_order.php?order_id=<?= rawurlencode($po['id']) ?>" class="btn">Review &amp; Approve</a>
           </td>
         </tr>
       <?php endforeach; ?>

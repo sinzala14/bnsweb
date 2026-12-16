@@ -34,7 +34,7 @@ $orders = $stmt->fetchAll();
 $statuses = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up', 'cancelled', 'refunded'];
 $restaurants = $pdo->query('SELECT id, name FROM restaurants ORDER BY name')->fetchAll();
 
-$pageTitle = 'Orders — BusNstay Admin';
+$pageTitle = 'Orders â€” BusNstay Admin';
 $active = 'orders';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -58,17 +58,17 @@ include __DIR__ . '/includes/layout_top.php';
     </div>
     <div class="form-row" style="margin:0;"><label>User email</label><input type="text" name="email" value="<?= htmlspecialchars($emailFilter) ?>" placeholder="traveler@example.com"></div>
     <button type="submit" class="btn">Search</button>
-    <?php if ($hasSearch): ?><a href="/orders.php" class="btn btn-outline">Clear</a><?php endif; ?>
+    <?php if ($hasSearch): ?><a href="orders.php" class="btn btn-outline">Clear</a><?php endif; ?>
     <?php if ($hasSearch): ?>
-      <a href="/orders_print.php?<?= http_build_query($_GET) ?>" class="btn btn-outline" target="_blank">Print / Save as PDF</a>
+      <a href="orders_print.php?<?= http_build_query($_GET) ?>" class="btn btn-outline" target="_blank">Print / Save as PDF</a>
     <?php endif; ?>
   </form>
 </div>
 
 <div style="margin-bottom:20px;">
-  <a href="/orders.php" class="btn <?= !$statusFilter ? '' : 'btn-outline' ?>" style="margin-right:6px;">All</a>
+  <a href="orders.php" class="btn <?= !$statusFilter ? '' : 'btn-outline' ?>" style="margin-right:6px;">All</a>
   <?php foreach ($statuses as $s): ?>
-    <a href="/orders.php?status=<?= $s ?>" class="btn <?= $statusFilter === $s ? '' : 'btn-outline' ?>" style="margin-right:6px;"><?= ucfirst(str_replace('_',' ',$s)) ?></a>
+    <a href="orders.php?status=<?= $s ?>" class="btn <?= $statusFilter === $s ? '' : 'btn-outline' ?>" style="margin-right:6px;"><?= ucfirst(str_replace('_',' ',$s)) ?></a>
   <?php endforeach; ?>
 </div>
 
@@ -81,11 +81,11 @@ include __DIR__ . '/includes/layout_top.php';
         <td>#<?= substr($o['id'], 0, 8) ?></td>
         <td>
           <?php if (!empty($o['approval_code'])): ?>
-            <a href="/approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" style="font-weight:700;letter-spacing:0.04em;color:#0B2545;text-decoration:underline;">
+            <a href="approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" style="font-weight:700;letter-spacing:0.04em;color:#0B2545;text-decoration:underline;">
               <?= htmlspecialchars($o['approval_code']) ?>
             </a>
           <?php else: ?>
-            <span class="subtle">—</span>
+            <span class="subtle">â€”</span>
           <?php endif; ?>
         </td>
         <td><?= htmlspecialchars($o['traveler_name']) ?><br><span class="subtle"><?= htmlspecialchars($o['traveler_email'] ?: $o['traveler_phone']) ?></span></td>
@@ -96,7 +96,7 @@ include __DIR__ . '/includes/layout_top.php';
         <td>
           <span class="badge badge-<?= $o['status'] ?>"><?= ucfirst(str_replace('_',' ',$o['status'])) ?></span>
           <?php if ($o['status'] === 'placed' && !empty($o['approval_code'])): ?>
-            <div style="margin-top:4px;"><a href="/approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" style="font-size:12px;font-weight:600;color:#15803D;">Approve &rarr;</a></div>
+            <div style="margin-top:4px;"><a href="approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" style="font-size:12px;font-weight:600;color:#15803D;">Approve &rarr;</a></div>
           <?php endif; ?>
         </td>
       </tr>

@@ -4,7 +4,7 @@ require_once __DIR__ . '/includes/auth.php';
 admin_require_login();
 $pdo = admin_db();
 
-// Shared uploads folder at the project root — also served by the API
+// Shared uploads folder at the project root â€” also served by the API
 // backend at /uploads/... (see backend/index.php) so both the traveler
 // app and the web demo can load these images.
 $uploadsDir = realpath(__DIR__ . '/..') . '/uploads/menu';
@@ -15,28 +15,28 @@ $messageIsError = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (($_POST['form'] ?? '') === 'new_item') {
         // Price is set once here at creation and is intentionally NOT
-        // editable afterwards — there is no "update price" action anywhere
+        // editable afterwards â€” there is no "update price" action anywhere
         // in this admin portal by design.
         $imageUrl = null;
         $imageError = null;
         if (!empty($_FILES['image']['name'])) {
             if ($_FILES['image']['error'] !== UPLOAD_ERR_OK) {
-                $imageError = 'Photo upload failed (upload error code ' . $_FILES['image']['error'] . ') — item was still added without a photo.';
+                $imageError = 'Photo upload failed (upload error code ' . $_FILES['image']['error'] . ') â€” item was still added without a photo.';
             } else {
                 $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
                 // jfif covers photos saved by Windows; heic/heif are iPhone's
                 // default format and can't be safely converted here, so we
                 // reject those with a clear message instead of failing silently.
                 if (in_array($ext, ['heic', 'heif'])) {
-                    $imageError = 'iPhone photos in HEIC format aren\'t supported yet — in your phone\'s camera settings, switch to "Most Compatible" (JPG) format, or edit the photo and re-save/export it as JPG before uploading. Item was still added without a photo.';
+                    $imageError = 'iPhone photos in HEIC format aren\'t supported yet â€” in your phone\'s camera settings, switch to "Most Compatible" (JPG) format, or edit the photo and re-save/export it as JPG before uploading. Item was still added without a photo.';
                 } elseif (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'jfif'])) {
-                    $imageError = 'That file type (.' . htmlspecialchars($ext) . ') isn\'t supported — use JPG, PNG, WEBP, or GIF. Item was still added without a photo.';
+                    $imageError = 'That file type (.' . htmlspecialchars($ext) . ') isn\'t supported â€” use JPG, PNG, WEBP, or GIF. Item was still added without a photo.';
                 } else {
                     $filename = bin2hex(random_bytes(8)) . '.' . $ext;
                     if (move_uploaded_file($_FILES['image']['tmp_name'], "$uploadsDir/$filename")) {
                         $imageUrl = '/uploads/menu/' . $filename;
                     } else {
-                        $imageError = 'Photo upload failed unexpectedly — item was still added without a photo.';
+                        $imageError = 'Photo upload failed unexpectedly â€” item was still added without a photo.';
                     }
                 }
             }
@@ -81,17 +81,17 @@ if ($selectedRestaurantId) {
     $items = $stmt->fetchAll();
 }
 
-$pageTitle = 'Menu Items — BusNstay Admin';
+$pageTitle = 'Menu Items â€” BusNstay Admin';
 $active = 'menu_items';
 include __DIR__ . '/includes/layout_top.php';
 ?>
 <div class="page-header"><h1>Menu Items</h1></div>
-<p class="subtle" style="margin-bottom:20px;">Add dishes and drinks to a restaurant's menu, with a photo travelers see in the app. Prices are set once here and can't be edited afterwards — add a new item instead if a price changes.</p>
+<p class="subtle" style="margin-bottom:20px;">Add dishes and drinks to a restaurant's menu, with a photo travelers see in the app. Prices are set once here and can't be edited afterwards â€” add a new item instead if a price changes.</p>
 
 <?php if ($message): ?><div class="card" style="border-color:<?= $messageIsError ? '#E8590C' : 'var(--yellow)' ?>;<?= $messageIsError ? ' color:#A33;' : '' ?>"><?= htmlspecialchars($message) ?></div><?php endif; ?>
 
 <?php if (!$restaurants): ?>
-  <div class="card">No restaurants yet — <a href="/vendors.php">onboard a vendor</a> first.</div>
+  <div class="card">No restaurants yet â€” <a href="vendors.php">onboard a vendor</a> first.</div>
 <?php else: ?>
 
 <div class="card">
@@ -140,7 +140,7 @@ include __DIR__ . '/includes/layout_top.php';
       <tr>
         <td>
           <?php if ($i['image_url']): ?>
-            <img src="/image.php?file=<?= rawurlencode(basename($i['image_url'])) ?>" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px;">
+            <img src="image.php?file=<?= rawurlencode(basename($i['image_url'])) ?>" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px;">
           <?php else: ?>
             <div style="width:44px;height:44px;border-radius:8px;background:var(--yellow-soft);"></div>
           <?php endif; ?>
@@ -153,7 +153,7 @@ include __DIR__ . '/includes/layout_top.php';
           <form method="post" style="margin:0;">
             <input type="hidden" name="form" value="toggle_featured">
             <input type="hidden" name="item_id" value="<?= $i['id'] ?>">
-            <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $i['is_featured'] ? '★ Featured' : 'Feature it' ?></button>
+            <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $i['is_featured'] ? 'â˜… Featured' : 'Feature it' ?></button>
           </form>
         </td>
         <td>

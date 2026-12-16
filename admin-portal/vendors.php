@@ -58,7 +58,7 @@ $vendors = $pdo->query(
 )->fetchAll();
 $stops = $pdo->query('SELECT id, name FROM stops ORDER BY name')->fetchAll();
 
-$pageTitle = 'Vendors — BusNstay Admin';
+$pageTitle = 'Vendors â€” BusNstay Admin';
 $active = 'vendors';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -83,8 +83,8 @@ include __DIR__ . '/includes/layout_top.php';
     <div class="form-row">
       <label>Station location</label>
       <select name="station_location">
-        <option value="0">Inside the bus station (pickup — K10 fee)</option>
-        <option value="1">Outside the bus station (delivery — K30 fee)</option>
+        <option value="0">Inside the bus station (pickup â€” K10 fee)</option>
+        <option value="1">Outside the bus station (delivery â€” K30 fee)</option>
       </select>
     </div>
     <div class="form-row"><label>Owner full name</label><input type="text" name="owner_name" required></div>
