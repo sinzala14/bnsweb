@@ -1,5 +1,10 @@
 RewriteEngine On
 RewriteRule ^(secrets|\.env) - [F,L]
+
+# Forward Authorization header to PHP-FPM / CGI (fixes 401 session expired on Plesk/Imbra)
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]

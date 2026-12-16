@@ -34,9 +34,26 @@ function verify_jwt(string $token): ?array {
 
 /** Reads Authorization: Bearer <token> and returns claims, or sends 401. */
 function require_auth(?string $requiredRole = null): array {
-    $headers = getallheaders();
-    $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
-    if (!preg_match('/Bearer\s+(.+)/', $authHeader, $m)) {
+    $authHeader = $_SERVER['HTTP_AUTHORIZATION']
+        ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+        ?? '';
+    if ($authHeader === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $k => $v) {
+            if (strtolower((string) $k) === 'authorization') {
+                $authHeader = (string) $v;
+                break;
+            }
+        }
+    }
+    if ($authHeader === '' && function_exists('apache_request_headers')) {
+        foreach (apache_request_headers() as $k => $v) {
+            if (strtolower((string) $k) === 'authorization') {
+                $authHeader = (string) $v;
+                break;
+            }
+        }
+    }
+    if (!preg_match('/Bearer\s+(.+)/i', $authHeader, $m)) {
         json_error('Missing or invalid Authorization header', 401);
     }
     $claims = verify_jwt($m[1]);
