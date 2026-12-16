@@ -282,14 +282,6 @@ $user = customer_user();
         <a href="index.php" class="btn">Reset Filters</a>
       </div>
     <?php endif; ?>
-
-    <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:20px;background:linear-gradient(135deg,#0B2545 0%,#153B6E 100%);color:#fff;border:none;">
-      <div>
-        <div style="font-weight:800;font-size:15px;">Own a restaurant?</div>
-        <div style="font-size:12px;color:#BFDBFE;">Register your kitchen &amp; receive live bus orders.</div>
-      </div>
-      <a href="register_restaurant.php" class="btn btn-sm">Register Restaurant &rarr;</a>
-    </div>
   </main>
 
   <div class="sticky-cart <?= $cart['count'] > 0 ? 'visible' : '' ?>" id="stickyCart">
