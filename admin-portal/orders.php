@@ -63,7 +63,7 @@ $nextStepMap = [
     'ready'     => ['picked_up', 'Confirm Picked Up'],
 ];
 
-$pageTitle = 'Orders — BusNstay Admin';
+$pageTitle = 'Orders — BusNstay | Admin';
 $active = 'orders';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -96,10 +96,10 @@ include __DIR__ . '/includes/layout_top.php';
   </form>
 </div>
 
-<div style="margin-bottom:20px;">
-  <a href="orders.php" class="btn <?= !$statusFilter ? '' : 'btn-outline' ?>" style="margin-right:6px;">All</a>
+<div class="filter-pills">
+  <a href="orders.php" class="btn <?= !$statusFilter ? '' : 'btn-outline' ?> btn-sm">All</a>
   <?php foreach ($statuses as $s): ?>
-    <a href="orders.php?status=<?= $s ?>" class="btn <?= $statusFilter === $s ? '' : 'btn-outline' ?>" style="margin-right:6px;"><?= ucfirst(str_replace('_',' ',$s)) ?></a>
+    <a href="orders.php?status=<?= $s ?>" class="btn <?= $statusFilter === $s ? '' : 'btn-outline' ?> btn-sm"><?= ucfirst(str_replace('_',' ',$s)) ?></a>
   <?php endforeach; ?>
 </div>
 
@@ -135,7 +135,7 @@ include __DIR__ . '/includes/layout_top.php';
           <span class="badge badge-<?= $o['status'] ?>"><?= $o['status'] === 'placed' ? 'Pending Approval' : ucfirst(str_replace('_',' ',$o['status'])) ?></span>
           <?php if ($o['status'] === 'placed' && !empty($o['approval_code'])): ?>
             <div style="margin-top:6px;">
-              <a href="approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" class="btn" style="padding:4px 10px;font-size:12px;">Approve Payment &rarr;</a>
+              <a href="approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" class="btn btn-sm">Approve Payment &rarr;</a>
             </div>
           <?php elseif (isset($nextStepMap[$o['status']])): ?>
             <?php [$nextStatus, $nextLabel] = $nextStepMap[$o['status']]; ?>
@@ -143,7 +143,7 @@ include __DIR__ . '/includes/layout_top.php';
               <input type="hidden" name="action" value="update_status">
               <input type="hidden" name="order_id" value="<?= htmlspecialchars($o['id']) ?>">
               <input type="hidden" name="new_status" value="<?= $nextStatus ?>">
-              <button type="submit" class="btn" style="padding:4px 10px;font-size:12px;"><?= $nextLabel ?></button>
+              <button type="submit" class="btn btn-sm"><?= $nextLabel ?></button>
             </form>
           <?php endif; ?>
         </td>

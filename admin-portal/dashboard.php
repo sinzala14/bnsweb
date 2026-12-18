@@ -19,7 +19,7 @@ $recentOrders = $pdo->query(
      ORDER BY COALESCE(o.approved_at, o.created_at) DESC LIMIT 8"
 )->fetchAll();
 
-$pageTitle = 'Overview — BusNstay Admin';
+$pageTitle = 'Overview — BusNstay | Admin';
 $active = 'dashboard';
 include __DIR__ . '/includes/layout_top.php';
 ?>

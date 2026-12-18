@@ -26,13 +26,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BusNstay Admin â€” Sign in</title>
-<link rel="stylesheet" href="assets/css/style.css">
+<title>BusNstay | Admin — Sign in</title>
+<link rel="stylesheet" href="assets/css/style.css?v=3">
 </head>
 <body class="login-page">
   <div class="login-card">
-    <span class="brand-mark" style="display:inline-flex">BN</span>
-    <h1 style="margin:8px 0 4px;font-size:20px;">BusNstay Admin</h1>
+    <div class="brand-name" style="color:#0B2545;font-size:26px;margin-bottom:4px;">bus<span style="color:#F97316;">N</span>stay</div>
+    <h1 style="margin:8px 0 4px;font-size:20px;">BusNstay | Admin</h1>
     <p class="subtle" style="margin-bottom:24px;">Sign in to manage vendors, routes, and orders.</p>
     <?php if ($error): ?><div class="error-msg"><?= htmlspecialchars($error) ?></div><?php endif; ?>
     <form method="post">

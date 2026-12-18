@@ -15,7 +15,7 @@ $stmt = $pdo->prepare('SELECT id, full_name, email, phone, role, is_frozen, crea
 $stmt->execute([$roleFilter]);
 $users = $stmt->fetchAll();
 
-$pageTitle = 'Users â€” BusNstay Admin';
+$pageTitle = 'Users — BusNstay | Admin';
 $active = 'users';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -24,8 +24,8 @@ include __DIR__ . '/includes/layout_top.php';
 
 <?php if ($message): ?><div class="card" style="border-color:var(--yellow);"><?= htmlspecialchars($message) ?></div><?php endif; ?>
 
-<div style="margin-bottom:20px;">
-  <a href="users.php?role=traveler" class="btn <?= $roleFilter === 'traveler' ? '' : 'btn-outline' ?>" style="margin-right:6px;">Travelers</a>
+<div class="filter-pills">
+  <a href="users.php?role=traveler" class="btn <?= $roleFilter === 'traveler' ? '' : 'btn-outline' ?> btn-sm">Travelers</a>
   <a href="users.php?role=vendor" class="btn <?= $roleFilter === 'vendor' ? '' : 'btn-outline' ?>">Vendors</a>
 </div>
 
@@ -36,7 +36,7 @@ include __DIR__ . '/includes/layout_top.php';
       <?php foreach ($users as $u): ?>
       <tr>
         <td><?= htmlspecialchars($u['full_name']) ?></td>
-        <td><?= htmlspecialchars($u['email'] ?? 'â€”') ?></td>
+        <td><?= htmlspecialchars($u['email'] ?? '—') ?></td>
         <td><?= htmlspecialchars($u['phone']) ?></td>
         <td class="subtle"><?= date('d M Y', strtotime($u['created_at'])) ?></td>
         <td><span class="badge badge-<?= $u['is_frozen'] ? 'cancelled' : 'picked_up' ?>"><?= $u['is_frozen'] ? 'Frozen' : 'Active' ?></span></td>
@@ -44,7 +44,7 @@ include __DIR__ . '/includes/layout_top.php';
           <form method="post" style="margin:0;">
             <input type="hidden" name="form" value="toggle_frozen">
             <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-            <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $u['is_frozen'] ? 'Unfreeze' : 'Freeze' ?></button>
+            <button type="submit" class="btn btn-outline btn-sm"><?= $u['is_frozen'] ? 'Unfreeze' : 'Freeze' ?></button>
           </form>
         </td>
       </tr>

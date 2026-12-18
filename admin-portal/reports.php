@@ -17,15 +17,15 @@ $stmt = $pdo->prepare(
 $stmt->execute([$statusFilter]);
 $reports = $stmt->fetchAll();
 
-$pageTitle = 'Reports â€” BusNstay Admin';
+$pageTitle = 'Reports — BusNstay | Admin';
 $active = 'reports';
 include __DIR__ . '/includes/layout_top.php';
 ?>
 <div class="page-header"><h1>Reports</h1></div>
 <p class="subtle" style="margin-bottom:20px;">Problems flagged by travelers or vendors from their Profile screen.</p>
 
-<div style="margin-bottom:20px;">
-  <a href="reports.php?status=open" class="btn <?= $statusFilter === 'open' ? '' : 'btn-outline' ?>" style="margin-right:6px;">Open</a>
+<div class="filter-pills">
+  <a href="reports.php?status=open" class="btn <?= $statusFilter === 'open' ? '' : 'btn-outline' ?> btn-sm">Open</a>
   <a href="reports.php?status=resolved" class="btn <?= $statusFilter === 'resolved' ? '' : 'btn-outline' ?>">Resolved</a>
 </div>
 
@@ -35,7 +35,7 @@ include __DIR__ . '/includes/layout_top.php';
     <h2 style="margin:0;font-size:15px;"><?= htmlspecialchars($r['subject']) ?></h2>
     <span class="badge badge-<?= $r['role'] === 'vendor' ? 'ready' : 'confirmed' ?>"><?= ucfirst($r['role']) ?></span>
   </div>
-  <p class="subtle" style="margin:0 0 10px;"><?= htmlspecialchars($r['full_name']) ?> (<?= htmlspecialchars($r['email']) ?>) â€¢ <?= date('d M Y, H:i', strtotime($r['created_at'])) ?></p>
+  <p class="subtle" style="margin:0 0 10px;"><?= htmlspecialchars($r['full_name']) ?> (<?= htmlspecialchars($r['email']) ?>) &bull; <?= date('d M Y, H:i', strtotime($r['created_at'])) ?></p>
   <p style="margin:0 0 14px;"><?= nl2br(htmlspecialchars($r['message'])) ?></p>
   <?php if ($statusFilter === 'open'): ?>
   <form method="post"><input type="hidden" name="form" value="resolve"><input type="hidden" name="report_id" value="<?= $r['id'] ?>">

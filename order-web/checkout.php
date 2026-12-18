@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web â€” Mobile-First Checkout.
+ * busNstay Ordering Web — Mobile-First Checkout.
  * Supports:
  *   - Ordering from any stop before the destination stop (bidirectional)
  *   - Live GPS "Use My Location" + Google Maps Distance Matrix / 90 km/h bus speed limit ETA
@@ -52,7 +52,7 @@ $defaultDeparture = date('Y-m-d\TH:i');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     if ($agentDutyEmail === '') {
-        $error = 'Ordering is currently paused â€” no agent is on duty right now.';
+        $error = 'Ordering is currently paused — no agent is on duty right now.';
     } elseif (!$user) {
         header('Location: auth.php?mode=register&next=checkout.php');
         exit;
@@ -215,8 +215,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             }
 
             $histNote = $checkoutType === 'whatsapp'
-                ? 'Web order placed via WhatsApp â€” awaiting admin payment verification'
-                : 'Web order placed via Mobile Money â€” awaiting admin payment verification';
+                ? 'Web order placed via WhatsApp — awaiting admin payment verification'
+                : 'Web order placed via Mobile Money — awaiting admin payment verification';
 
             $pdo->prepare(
                 "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -280,7 +280,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay â€” Checkout</title>
+  <title>busNstay | Checkout</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=8">
 </head>
@@ -551,7 +551,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         const mins = data.travel_minutes % 60;
         const durStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`;
         const srcLabel = data.source === 'google_maps' ? 'Google Maps' : `${data.speed_limit_kmh} km/h bus avg`;
-        meta.textContent = `${data.origin_label} â†’ ${data.dest_stop_name} Â· ${data.distance_km} km (${durStr}, ${srcLabel})`;
+        meta.textContent = `${data.origin_label} → ${data.dest_stop_name} · ${data.distance_km} km (${durStr}, ${srcLabel})`;
       }
 
       if (warnBox && warnTxt && sugRow) {
@@ -605,7 +605,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         eta_display: etaDisplay,
         source: 'distance_table',
         too_close: tooClose,
-        warning: tooClose ? `You selected ${dest.name} â€” due to kitchen prep time (~${prepMinutes} min), choose a restaurant at an upcoming stop ahead or a location within your area.` : null,
+        warning: tooClose ? `You selected ${dest.name} — due to kitchen prep time (~${prepMinutes} min), choose a restaurant at an upcoming stop ahead or a location within your area.` : null,
         suggested_stops: allStopsData.filter((s) => s.id !== dest.id).slice(0, 5),
       });
     }

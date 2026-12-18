@@ -21,7 +21,7 @@ $items = $pdo->query(
      FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id JOIN users u ON u.id = r.owner_user_id
      WHERE m.approval_status = 'pending' ORDER BY m.created_at ASC"
 )->fetchAll();
-$pageTitle = 'Pending Menu Items â€” BusNstay Admin';
+$pageTitle = 'Pending Menu Items — BusNstay | Admin';
 $active = 'pending_menu';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -34,10 +34,10 @@ include __DIR__ . '/includes/layout_top.php';
   <?php if ($item['image_url']): ?><img src="image.php?file=<?= rawurlencode(basename($item['image_url'])) ?>" alt="<?= htmlspecialchars($item['name']) ?>" style="width:150px;height:150px;object-fit:cover;border-radius:12px;"><?php endif; ?>
   <div>
     <h2 style="margin:0;font-size:18px;"><?= htmlspecialchars($item['name']) ?> <span class="subtle" style="font-size:14px;">K<?= number_format((float)$item['price'], 2) ?></span></h2>
-    <p class="subtle" style="margin:6px 0 12px;"><?= htmlspecialchars($item['description'] ?: 'No description') ?> Â· <?= htmlspecialchars(ucfirst($item['category'])) ?></p>
+    <p class="subtle" style="margin:6px 0 12px;"><?= htmlspecialchars($item['description'] ?: 'No description') ?> · <?= htmlspecialchars(ucfirst($item['category'])) ?></p>
     <table style="margin-bottom:14px;">
       <tr><td class="subtle">Restaurant</td><td><?= htmlspecialchars($item['restaurant_name']) ?></td></tr>
-      <tr><td class="subtle">Contact</td><td><?= htmlspecialchars($item['owner_name']) ?> Â· <a href="mailto:<?= htmlspecialchars($item['owner_email']) ?>"><?= htmlspecialchars($item['owner_email']) ?></a> Â· <a href="tel:<?= htmlspecialchars($item['owner_phone']) ?>"><?= htmlspecialchars($item['owner_phone']) ?></a></td></tr>
+      <tr><td class="subtle">Contact</td><td><?= htmlspecialchars($item['owner_name']) ?> · <a href="mailto:<?= htmlspecialchars($item['owner_email']) ?>"><?= htmlspecialchars($item['owner_email']) ?></a> · <a href="tel:<?= htmlspecialchars($item['owner_phone']) ?>"><?= htmlspecialchars($item['owner_phone']) ?></a></td></tr>
       <tr><td class="subtle">Submitted</td><td><?= date('d M Y, H:i', strtotime($item['created_at'])) ?></td></tr>
     </table>
     <div style="display:flex;gap:10px;">

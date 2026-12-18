@@ -31,7 +31,7 @@ $stmt->execute([$code]);
 $row = $stmt->fetch();
 
 if (!$row) {
-    json_error('Invalid restaurant code. Check the code sent by BusNstay Admin.', 401);
+    json_error('Invalid restaurant code. Check the code sent by BusNstay | Admin.', 401);
 }
 
 if (!empty($row['is_frozen'])) {

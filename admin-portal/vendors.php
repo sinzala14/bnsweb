@@ -144,7 +144,7 @@ $vendors = $pdo->query(
 )->fetchAll();
 $stops = $pdo->query('SELECT id, name FROM stops ORDER BY sequence_no, name')->fetchAll();
 
-$pageTitle = 'Restaurants — BusNstay Admin';
+$pageTitle = 'Restaurants — BusNstay | Admin';
 $active = 'vendors';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -219,7 +219,7 @@ include __DIR__ . '/includes/layout_top.php';
           </span>
           <form method="post" style="display:inline;margin-left:4px;">
             <input type="hidden" name="form" value="regen_code"><input type="hidden" name="restaurant_id" value="<?= $v['id'] ?>">
-            <button type="submit" class="btn btn-outline" style="padding:2px 7px;font-size:11px;" title="Generate new code">&#8635;</button>
+            <button type="submit" class="btn btn-outline btn-sm" title="Generate new code">&#8635;</button>
           </form>
         </td>
         <td>
@@ -230,8 +230,8 @@ include __DIR__ . '/includes/layout_top.php';
           <span class="badge badge-<?= $v['is_open'] ? 'picked_up' : 'cancelled' ?>"><?= $v['is_open'] ? 'Open' : 'Closed' ?></span>
           <?php if ($v['is_frozen']): ?><span class="badge badge-cancelled">Frozen</span><?php endif; ?>
         </td>
-        <td style="white-space:nowrap;">
-          <a href="<?= htmlspecialchars($waHref) ?>" target="_blank" rel="noopener" class="btn" style="background:#22C55E;color:#fff;padding:4px 10px;font-size:12px;">WhatsApp</a>
+        <td><div class="actions-wrap">
+          <a href="<?= htmlspecialchars($waHref) ?>" target="_blank" rel="noopener" class="btn btn-sm" style="background:#16A34A;color:#fff;">WhatsApp</a>
           <?php if (!empty($v['owner_email'])): ?>
             <form method="post" style="display:inline;">
               <input type="hidden" name="form" value="send_invite_email">
@@ -239,24 +239,24 @@ include __DIR__ . '/includes/layout_top.php';
               <input type="hidden" name="rest_name" value="<?= htmlspecialchars($v['name']) ?>">
               <input type="hidden" name="login_code" value="<?= htmlspecialchars($code) ?>">
               <input type="hidden" name="download_url" value="<?= htmlspecialchars($appDownloadUrl) ?>">
-              <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;">Send Email</button>
+              <button type="submit" class="btn btn-outline btn-sm">Send Email</button>
             </form>
           <?php else: ?>
-            <a href="<?= htmlspecialchars($mailtoHref) ?>" class="btn btn-outline" style="padding:4px 10px;font-size:12px;">Gmail</a>
+            <a href="<?= htmlspecialchars($mailtoHref) ?>" class="btn btn-outline btn-sm">Gmail</a>
           <?php endif; ?>
-        </td>
-        <td style="white-space:nowrap;">
-          <a href="menu_items.php?restaurant_id=<?= rawurlencode($v['id']) ?>" class="btn" style="padding:4px 10px;font-size:12px;">Menu</a>
+        </div></td>
+        <td><div class="actions-wrap">
+          <a href="menu_items.php?restaurant_id=<?= rawurlencode($v['id']) ?>" class="btn btn-sm">Menu</a>
           <form method="post" style="display:inline;">
             <input type="hidden" name="form" value="toggle_open"><input type="hidden" name="restaurant_id" value="<?= $v['id'] ?>">
-            <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $v['is_open'] ? 'Close' : 'Open' ?></button>
+            <button type="submit" class="btn btn-outline btn-sm"><?= $v['is_open'] ? 'Close' : 'Open' ?></button>
           </form>
-          <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:12px;" onclick="const r=document.getElementById('edit-<?= $v['id'] ?>');r.style.display=r.style.display==='table-row'?'none':'table-row'">Edit</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="const r=document.getElementById('edit-<?= $v['id'] ?>');r.style.display=r.style.display==='table-row'?'none':'table-row'">Edit</button>
           <form method="post" style="display:inline;" onsubmit="return confirm('Delete this restaurant?');">
             <input type="hidden" name="form" value="delete_vendor"><input type="hidden" name="restaurant_id" value="<?= $v['id'] ?>">
-            <button type="submit" class="btn btn-danger" style="padding:4px 10px;font-size:12px;">Delete</button>
+            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
           </form>
-        </td>
+        </div></td>
       </tr>
       <tr id="edit-<?= $v['id'] ?>" style="display:none;background:var(--cream);">
         <td colspan="6">

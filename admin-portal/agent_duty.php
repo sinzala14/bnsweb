@@ -100,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $currentDutyEmail = trim((string) ($pdo->query("SELECT value FROM system_settings WHERE key = 'agent_on_duty_email'")->fetchColumn() ?: ''));
 $agents = $pdo->query("SELECT id, full_name, email, phone, role, is_frozen, (employee_pin_hash IS NOT NULL) AS has_pin FROM users WHERE role IN ('agent', 'admin') ORDER BY role DESC, full_name ASC")->fetchAll();
 
-$pageTitle = 'Agent on Duty — BusNstay Admin';
+$pageTitle = 'Agent on Duty — BusNstay | Admin';
 $active = 'agent_duty';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -188,27 +188,27 @@ include __DIR__ . '/includes/layout_top.php';
               <input type="hidden" name="action" value="set_employee_pin">
               <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
               <input type="text" name="employee_pin" pattern="[0-9]{4,8}" inputmode="numeric" placeholder="New 4–8 digit PIN" required style="width:130px;padding:6px 8px;font-size:12px;">
-              <button type="submit" class="btn btn-outline" style="padding:5px 10px;font-size:12px;">Save PIN</button>
+              <button type="submit" class="btn btn-outline btn-sm">Save PIN</button>
             </form>
           </td>
-          <td style="white-space:nowrap;">
+          <td><div class="actions-wrap">
             <?php if ($isOnDuty): ?>
               <span class="badge badge-picked_up">On Duty</span>
             <?php elseif (!empty($ag['email']) && !$ag['is_frozen']): ?>
               <form method="post" style="display:inline;">
                 <input type="hidden" name="action" value="set_duty_email">
                 <input type="hidden" name="agent_email" value="<?= htmlspecialchars($ag['email']) ?>">
-                <button type="submit" class="btn" style="padding:4px 10px;font-size:12px;">Set On Duty</button>
+                <button type="submit" class="btn btn-sm">Set On Duty</button>
               </form>
             <?php endif; ?>
             <?php if ($ag['role'] === 'agent'): ?>
               <form method="post" style="display:inline;">
                 <input type="hidden" name="action" value="toggle_agent_freeze">
                 <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
-                <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $ag['is_frozen'] ? 'Unfreeze' : 'Freeze' ?></button>
+                <button type="submit" class="btn btn-outline btn-sm"><?= $ag['is_frozen'] ? 'Unfreeze' : 'Freeze' ?></button>
               </form>
             <?php endif; ?>
-          </td>
+          </div></td>
         </tr>
       <?php endforeach; ?>
     </tbody>

@@ -66,7 +66,7 @@ $pending = $pdo->query(
      WHERE r.approval_status = 'pending' ORDER BY r.created_at ASC"
 )->fetchAll();
 
-$pageTitle = 'Pending Restaurants — BusNstay Admin';
+$pageTitle = 'Pending Restaurants — BusNstay | Admin';
 $active = 'pending';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -99,7 +99,7 @@ include __DIR__ . '/includes/layout_top.php';
       <td class="subtle">Business Document</td>
       <td>
         <?php if (!empty($r['business_doc_url'])): ?>
-          <a href="doc.php?file=<?= rawurlencode(basename($r['business_doc_url'])) ?>" target="_blank" class="btn btn-outline" style="padding:4px 10px;font-size:12px;">View Business Doc &nearr;</a>
+          <a href="doc.php?file=<?= rawurlencode(basename($r['business_doc_url'])) ?>" target="_blank" class="btn btn-outline btn-sm">View Business Doc &nearr;</a>
         <?php else: ?>
           <span class="subtle">Not uploaded</span>
         <?php endif; ?>
@@ -109,7 +109,7 @@ include __DIR__ . '/includes/layout_top.php';
       <td class="subtle">Owner National ID</td>
       <td>
         <?php if (!empty($r['owner_id_doc_url'])): ?>
-          <a href="doc.php?file=<?= rawurlencode(basename($r['owner_id_doc_url'])) ?>" target="_blank" class="btn btn-outline" style="padding:4px 10px;font-size:12px;">View Owner ID &nearr;</a>
+          <a href="doc.php?file=<?= rawurlencode(basename($r['owner_id_doc_url'])) ?>" target="_blank" class="btn btn-outline btn-sm">View Owner ID &nearr;</a>
         <?php else: ?>
           <span class="subtle">Not uploaded</span>
         <?php endif; ?>

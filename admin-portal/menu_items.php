@@ -110,7 +110,7 @@ if ($selectedRestaurantId) {
     $items = $stmt->fetchAll();
 }
 
-$pageTitle = 'Menu Items — BusNstay Admin';
+$pageTitle = 'Menu Items — BusNstay | Admin';
 $active = 'menu_items';
 include __DIR__ . '/includes/layout_top.php';
 ?>
@@ -183,27 +183,27 @@ include __DIR__ . '/includes/layout_top.php';
           <span class="badge badge-<?= $i['is_available'] ? 'picked_up' : 'cancelled' ?>"><?= $i['is_available'] ? 'Available' : 'Hidden' ?></span>
           <?php if ($i['is_featured']): ?><span class="badge badge-confirmed">Special</span><?php endif; ?>
         </td>
-        <td style="white-space:nowrap;">
-          <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:12px;" onclick="const r=document.getElementById('edit-item-<?= $i['id'] ?>');r.style.display=r.style.display==='table-row'?'none':'table-row'">Edit</button>
+        <td><div class="actions-wrap">
+          <button type="button" class="btn btn-outline btn-sm" onclick="const r=document.getElementById('edit-item-<?= $i['id'] ?>');r.style.display=r.style.display==='table-row'?'none':'table-row'">Edit</button>
           <form method="post" style="display:inline;">
             <input type="hidden" name="form" value="toggle_featured">
             <input type="hidden" name="restaurant_id" value="<?= htmlspecialchars($selectedRestaurantId) ?>">
             <input type="hidden" name="item_id" value="<?= $i['id'] ?>">
-            <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $i['is_featured'] ? 'Unfeature' : 'Feature' ?></button>
+            <button type="submit" class="btn btn-outline btn-sm"><?= $i['is_featured'] ? 'Unfeature' : 'Feature' ?></button>
           </form>
           <form method="post" style="display:inline;">
             <input type="hidden" name="form" value="toggle_item">
             <input type="hidden" name="restaurant_id" value="<?= htmlspecialchars($selectedRestaurantId) ?>">
             <input type="hidden" name="item_id" value="<?= $i['id'] ?>">
-            <button type="submit" class="btn btn-outline" style="padding:4px 10px;font-size:12px;"><?= $i['is_available'] ? 'Hide' : 'Show' ?></button>
+            <button type="submit" class="btn btn-outline btn-sm"><?= $i['is_available'] ? 'Hide' : 'Show' ?></button>
           </form>
           <form method="post" style="display:inline;" onsubmit="return confirm('Delete this menu item?');">
             <input type="hidden" name="form" value="delete_item">
             <input type="hidden" name="restaurant_id" value="<?= htmlspecialchars($selectedRestaurantId) ?>">
             <input type="hidden" name="item_id" value="<?= $i['id'] ?>">
-            <button type="submit" class="btn btn-danger" style="padding:4px 10px;font-size:12px;">Delete</button>
+            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
           </form>
-        </td>
+        </div></td>
       </tr>
       <tr id="edit-item-<?= $i['id'] ?>" style="display:none;background:var(--cream);">
         <td colspan="6">

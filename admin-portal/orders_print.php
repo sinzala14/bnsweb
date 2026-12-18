@@ -1,6 +1,6 @@
 <?php
 /**
- * Print-friendly order report â€” opened in a new tab from orders.php's
+ * Print-friendly order report — opened in a new tab from orders.php's
  * "Print / Save as PDF" link. Uses the browser's own print dialog (which
  * every browser can save as a PDF) rather than a server-side PDF library,
  * so there's no extra dependency to install.
@@ -51,7 +51,7 @@ foreach ($orders as $ord) {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>BusNstay Order Report</title>
+<title>BusNstay | Order Report</title>
 <style>
   body { font-family: -apple-system, Arial, sans-serif; color: #241C15; margin: 40px; }
   h1 { font-size: 20px; margin-bottom: 4px; }
@@ -66,10 +66,10 @@ foreach ($orders as $ord) {
 </head>
 <body>
   <div class="print-bar"><button onclick="window.print()">Print / Save as PDF</button></div>
-  <h1>BusNstay Order Report<?= $restaurantName ? ' â€” ' . htmlspecialchars($restaurantName) : '' ?></h1>
+  <h1>BusNstay | Order Report<?= $restaurantName ? ' — ' . htmlspecialchars($restaurantName) : '' ?></h1>
   <div class="meta">
-    <?= $dateFilter ? 'Date: ' . htmlspecialchars($dateFilter) . ' â€¢ ' : '' ?>
-    <?= count($orders) ?> orders â€¢ Generated <?= date('d M Y, H:i') ?>
+    <?= $dateFilter ? 'Date: ' . htmlspecialchars($dateFilter) . ' &bull; ' : '' ?>
+    <?= count($orders) ?> orders &bull; Generated <?= date('d M Y, H:i') ?>
   </div>
   <table>
     <thead><tr><th>Order</th><th>Traveler</th><th>Restaurant</th><th>Stop</th><th>Date</th><th>Status</th><th>Total</th></tr></thead>

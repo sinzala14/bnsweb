@@ -1,6 +1,6 @@
 <?php
 /**
- * BusNstay Ordering Web â€” shared bootstrap, DB connection, cart helpers,
+ * BusNstay Ordering Web — shared bootstrap, DB connection, cart helpers,
  * approval code generator, and WhatsApp order message builder.
  */
 if (session_status() === PHP_SESSION_NONE) {
@@ -17,6 +17,10 @@ if (session_status() === PHP_SESSION_NONE) {
         'samesite' => 'Lax',
     ]);
     session_start();
+}
+
+if (!headers_sent() && !str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/api/') && basename($_SERVER['SCRIPT_NAME'] ?? '') !== 'image.php') {
+    header('Content-Type: text/html; charset=UTF-8');
 }
 
 require_once __DIR__ . '/../../backend/includes/env_loader.php';

@@ -262,7 +262,7 @@ if (!$isLoggedIn):
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay — Approve Order</title>
+  <title>busNstay - Approve Order</title>
   <link rel="stylesheet" href="../order-web/assets/css/style.css?v=6">
 </head>
 <body>

@@ -26,12 +26,12 @@ foreach ($routes as &$r) {
     $r['stops'] = $s->fetchAll();
 }
 
-$pageTitle = 'Routes & Stops â€” BusNstay Admin';
+$pageTitle = 'Routes & Stops — BusNstay | Admin';
 $active = 'routes';
 include __DIR__ . '/includes/layout_top.php';
 ?>
 <div class="page-header"><h1>Routes &amp; Stops</h1></div>
-<p class="subtle" style="margin-bottom:24px;">Manage the Livingstoneâ€“Lusaka corridor, and add new routes as coverage grows.</p>
+<p class="subtle" style="margin-bottom:24px;">Manage the Livingstone–Lusaka corridor, and add new routes as coverage grows.</p>
 
 <?php if ($message): ?><div class="card" style="border-color:var(--yellow);"><?= htmlspecialchars($message) ?></div><?php endif; ?>
 
@@ -50,7 +50,7 @@ include __DIR__ . '/includes/layout_top.php';
     <input type="hidden" name="form" value="new_stop">
     <input type="hidden" name="route_id" value="<?= $r['id'] ?>">
     <div class="form-row" style="margin:0;"><label>Stop name</label><input type="text" name="stop_name" required></div>
-    <div class="form-row" style="margin:0;"><label>Order (1,2,3â€¦)</label><input type="number" name="sequence_no" value="<?= count($r['stops']) + 1 ?>" style="width:80px;"></div>
+    <div class="form-row" style="margin:0;"><label>Order (1,2,3...)</label><input type="number" name="sequence_no" value="<?= count($r['stops']) + 1 ?>" style="width:80px;"></div>
     <div class="form-row" style="margin:0;"><label>Latitude</label><input type="text" name="latitude" placeholder="-15.42" style="width:110px;"></div>
     <div class="form-row" style="margin:0;"><label>Longitude</label><input type="text" name="longitude" placeholder="28.28" style="width:110px;"></div>
     <button type="submit" class="btn btn-outline">Add stop</button>
