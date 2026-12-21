@@ -78,7 +78,7 @@ $user = customer_user();
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>busNstay | Orders</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=10">
+  <link rel="stylesheet" href="assets/css/style.css?v=11">
 </head>
 <body>
   <header class="topbar">
@@ -112,16 +112,10 @@ $user = customer_user();
   <section class="hero">
     <div class="container">
       <div class="hero-top">
-        <div class="hero-badges">
-          <span class="route-badge">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M3 10h18M7 18v2M17 18v2"/></svg>
-            Livingstone &harr; Lusaka
-          </span>
-          <span class="fee-badge">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9l5 5v5a2 2 0 0 1-2 2"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
-            From K<?= number_format(FeeCalculator::DELIVERY_FEE, 0) ?> delivery
-          </span>
-        </div>
+        <span class="route-badge">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M3 10h18M7 18v2M17 18v2"/></svg>
+          Livingstone &harr; Lusaka
+        </span>
         <button type="button" class="search-toggle-btn <?= $search !== '' ? 'active' : '' ?>" id="searchToggleBtn" onclick="toggleSearch()" aria-label="Toggle search" aria-expanded="<?= $search !== '' ? 'true' : 'false' ?>">
           <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
         </button>
@@ -138,6 +132,12 @@ $user = customer_user();
             <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
           </button>
         </form>
+      </div>
+      <div class="hero-sub">
+        <span class="fee-badge">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9l5 5v5a2 2 0 0 1-2 2"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
+          From K<?= number_format(FeeCalculator::DELIVERY_FEE, 0) ?> delivery
+        </span>
       </div>
     </div>
   </section>

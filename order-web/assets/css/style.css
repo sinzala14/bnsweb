@@ -211,13 +211,10 @@ svg.ico-lg { width: 24px; height: 24px; }
   gap: 10px;
 }
 
-.hero-badges {
+.hero-sub {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
+  margin-top: 8px;
 }
 
 .route-badge {
