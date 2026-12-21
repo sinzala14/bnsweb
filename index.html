@@ -316,7 +316,29 @@
       flex-wrap: wrap;
       justify-content: center;
       gap: 12px;
-      margin-bottom: 36px;
+      margin-bottom: 18px;
+    }
+
+    .delivery-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0 auto 24px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #BFDBFE;
+      font-size: 13px;
+      font-weight: 700;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .delivery-pill svg.ico {
+      width: 16px;
+      height: 16px;
+      color: var(--orange);
     }
 
     .btn-primary {
@@ -575,6 +597,11 @@
           <a href="order-web/register_restaurant.php" class="btn-glass">
             Register Your Restaurant
           </a>
+        </div>
+
+        <div class="delivery-pill">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9l5 5v5a2 2 0 0 1-2 2"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
+          From K30 delivery
         </div>
 
         <div class="route-ribbon">

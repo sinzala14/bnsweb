@@ -133,12 +133,6 @@ $user = customer_user();
           </button>
         </form>
       </div>
-      <div class="hero-sub">
-        <span class="fee-badge">
-          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9l5 5v5a2 2 0 0 1-2 2"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
-          From K<?= number_format(FeeCalculator::DELIVERY_FEE, 0) ?> delivery
-        </span>
-      </div>
     </div>
   </section>
 
