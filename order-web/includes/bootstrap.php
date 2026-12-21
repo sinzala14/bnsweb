@@ -68,13 +68,15 @@ function menu_image_url(?string $rawUrl): ?string {
 }
 
 /**
- * Cart structure in session:
+ * Cart structure in session (items may come from several restaurants at the
+ * same pickup stop; checkout splits them into one linked order per restaurant):
  * $_SESSION['bn_cart'] = [
- *   'restaurant_id'   => string|null,
+ *   'restaurant_id'   => string|null,   // first restaurant added (legacy)
  *   'restaurant_name' => string|null,
  *   'stop_id'         => string|null,
  *   'stop_name'       => string|null,
- *   'items'           => [ menu_item_id => ['id', 'name', 'price', 'qty', 'image_url'] ]
+ *   'items'           => [ menu_item_id => ['id', 'name', 'price', 'qty', 'image_url',
+ *                                           'category', 'restaurant_id', 'restaurant_name'] ]
  * ];
  */
 function cart_get(): array {
@@ -87,7 +89,44 @@ function cart_get(): array {
             'items'           => [],
         ];
     }
+    // Upgrade carts created before multi-restaurant support.
+    foreach ($_SESSION['bn_cart']['items'] as $k => $it) {
+        $_SESSION['bn_cart']['items'][$k]['category']        = $it['category'] ?? 'food';
+        $_SESSION['bn_cart']['items'][$k]['restaurant_id']   = $it['restaurant_id'] ?? $_SESSION['bn_cart']['restaurant_id'];
+        $_SESSION['bn_cart']['items'][$k]['restaurant_name'] = $it['restaurant_name'] ?? $_SESSION['bn_cart']['restaurant_name'];
+    }
     return $_SESSION['bn_cart'];
+}
+
+/** Total quantity of FOOD-category items in the cart. */
+function cart_food_count(array $cart): int {
+    $n = 0;
+    foreach ($cart['items'] as $it) {
+        if (FeeCalculator::isFood($it['category'] ?? 'food')) {
+            $n += (int) $it['qty'];
+        }
+    }
+    return $n;
+}
+
+/**
+ * Groups cart items by restaurant, preserving the order they were added.
+ * @return array<string, array{restaurant_id: string, restaurant_name: string, items: array}>
+ */
+function cart_groups(array $items): array {
+    $groups = [];
+    foreach ($items as $it) {
+        $rid = (string) ($it['restaurant_id'] ?? '');
+        if (!isset($groups[$rid])) {
+            $groups[$rid] = [
+                'restaurant_id'   => $rid,
+                'restaurant_name' => (string) ($it['restaurant_name'] ?? ''),
+                'items'           => [],
+            ];
+        }
+        $groups[$rid]['items'][] = $it;
+    }
+    return $groups;
 }
 
 function cart_save(array $cart): void {
@@ -116,25 +155,30 @@ function cart_clear(): void {
 function cart_summary(): array {
     $cart = cart_get();
     $count = 0;
-    $subtotal = 0.0;
     foreach ($cart['items'] as $item) {
-        $qty = (int) $item['qty'];
-        $count += $qty;
-        $subtotal += ((float) $item['price']) * $qty;
+        $count += (int) $item['qty'];
     }
-    $fee = $count > 0 ? FeeCalculator::DELIVERY_FEE : 0.0;
-    $grandTotal = $count > 0 ? FeeCalculator::grandTotal($subtotal, $fee) : 0.0;
+    $fees = FeeCalculator::breakdown(array_values($cart['items']));
+    $groups = cart_groups($cart['items']);
+    $restaurantNames = array_values(array_filter(array_map(static fn($g) => $g['restaurant_name'], $groups)));
 
     return [
-        'restaurant_id'   => $cart['restaurant_id'],
-        'restaurant_name' => $cart['restaurant_name'],
-        'stop_id'         => $cart['stop_id'],
-        'stop_name'       => $cart['stop_name'],
-        'items'           => array_values($cart['items']),
-        'count'           => $count,
-        'subtotal'        => round($subtotal, 2),
-        'delivery_fee'    => round($fee, 2),
-        'grand_total'     => round($grandTotal, 2),
+        'restaurant_id'    => $cart['restaurant_id'],
+        'restaurant_name'  => $restaurantNames ? implode(' + ', $restaurantNames) : $cart['restaurant_name'],
+        'restaurant_count' => count($groups),
+        'restaurants'      => array_values($groups),
+        'stop_id'          => $cart['stop_id'],
+        'stop_name'        => $cart['stop_name'],
+        'items'            => array_values($cart['items']),
+        'count'            => $count,
+        'food_count'       => $fees['food_count'],
+        'max_food'         => FeeCalculator::MAX_FOOD_ITEMS,
+        'subtotal'         => $fees['subtotal'],
+        'delivery_fee'     => $fees['delivery_fee'],
+        'platform_fee'     => $fees['platform_fee'],
+        'bag_count'        => $fees['bag_count'],
+        'bag_fee'          => $fees['bag_fee'],
+        'grand_total'      => $count > 0 ? $fees['grand_total'] : 0.0,
     ];
 }
 
@@ -202,6 +246,12 @@ function build_whatsapp_order_message(array $order, array $items): string {
     $lines[] = '';
     $lines[] = 'Subtotal: K' . number_format((float) $order['subtotal'], 2);
     $lines[] = 'Delivery Fee: K' . number_format((float) $order['fee_amount'], 2);
+    if ((float) ($order['platform_fee'] ?? 0) > 0) {
+        $lines[] = 'Platform Fee: K' . number_format((float) $order['platform_fee'], 2);
+    }
+    if ((float) ($order['bag_fee'] ?? 0) > 0) {
+        $lines[] = 'Plastic Bags (' . (int) ($order['bag_count'] ?? 1) . '): K' . number_format((float) $order['bag_fee'], 2);
+    }
     $lines[] = '*Grand Total: K' . number_format((float) $order['total_amount'], 2) . '*';
     if (!empty($order['special_instructions'])) {
         $lines[] = 'Notes: ' . $order['special_instructions'];

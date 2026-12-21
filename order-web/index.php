@@ -44,7 +44,7 @@ if ($stopFilter !== '') {
     $menuSql .= ' AND r.stop_id = ?';
     $menuParams[] = $stopFilter;
 }
-if (in_array($categoryFilter, ['food', 'drink'], true)) {
+if (in_array($categoryFilter, ['food', 'drink', 'extra'], true)) {
     $menuSql .= ' AND m.category = ?';
     $menuParams[] = $categoryFilter;
 }
@@ -119,7 +119,7 @@ $user = customer_user();
         <div class="hero-right">
           <span class="fee-badge">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9l5 5v5a2 2 0 0 1-2 2"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
-            K<?= number_format(FeeCalculator::DELIVERY_FEE, 0) ?> delivery
+            From K<?= number_format(FeeCalculator::DELIVERY_FEE, 0) ?> delivery
           </span>
           <button type="button" class="search-toggle-btn <?= $search !== '' ? 'active' : '' ?>" id="searchToggleBtn" onclick="toggleSearch()" aria-label="Toggle search" aria-expanded="<?= $search !== '' ? 'true' : 'false' ?>">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -167,6 +167,7 @@ $user = customer_user();
             ''      => 'All',
             'food'  => 'Food',
             'drink' => 'Drinks',
+            'extra' => 'Extras',
           ];
           foreach ($cats as $catVal => $catLabel):
             $qs = http_build_query(array_filter([
@@ -199,7 +200,7 @@ $user = customer_user();
                   <div class="menu-placeholder-icon">
                     <svg class="ico" viewBox="0 0 24 24"><path d="M3 2v7c0 1.7 1.3 3 3 3h1v10M7 2v7M17 2v20M17 2c2.2 0 4 1.8 4 4v5h-4"/></svg>
                   </div>
-                  <span class="menu-placeholder-label"><?= $item['category'] === 'drink' ? 'Cold Drink' : 'Fresh Meal' ?></span>
+                  <span class="menu-placeholder-label"><?= $item['category'] === 'drink' ? 'Cold Drink' : ($item['category'] === 'extra' ? 'Extra' : 'Fresh Meal') ?></span>
                 </div>
               <?php endif; ?>
               <span class="cat-chip special">Special</span>
@@ -256,7 +257,7 @@ $user = customer_user();
                     <div class="menu-placeholder-icon">
                       <svg class="ico" viewBox="0 0 24 24"><path d="M3 2v7c0 1.7 1.3 3 3 3h1v10M7 2v7M17 2v20M17 2c2.2 0 4 1.8 4 4v5h-4"/></svg>
                     </div>
-                    <span class="menu-placeholder-label"><?= $item['category'] === 'drink' ? 'Cold Drink' : 'Fresh Meal' ?></span>
+                    <span class="menu-placeholder-label"><?= $item['category'] === 'drink' ? 'Cold Drink' : ($item['category'] === 'extra' ? 'Extra' : 'Fresh Meal') ?></span>
                   </div>
                 <?php endif; ?>
                 <span class="cat-chip"><?= h($item['category']) ?></span>
@@ -359,6 +360,7 @@ $user = customer_user();
         renderCartBar(data.cart);
         showToast('+ ' + itemName);
       } else {
+        if (data.cart) renderCartBar(data.cart);
         showToast(data.error || 'Unavailable');
       }
     }

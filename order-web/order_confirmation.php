@@ -12,9 +12,8 @@ if ($orderId === '' || !preg_match('/^[0-9a-f-]{36}$/i', $orderId)) {
 }
 
 $pdo = order_db();
-$stmt = $pdo->prepare(
-    "SELECT o.id, o.status, o.bus_name, o.estimated_arrival, o.subtotal, o.fee_amount,
-            o.total_amount, o.special_instructions, o.payment_channel, o.created_at,
+$orderSql =
+    "SELECT o.*,
             r.name AS restaurant_name, s.name AS stop_name,
             u.full_name AS traveler_name, u.phone AS traveler_phone,
             p.method AS payment_method, p.status AS payment_status, p.payload_raw
@@ -22,10 +21,8 @@ $stmt = $pdo->prepare(
      JOIN restaurants r ON r.id = o.restaurant_id
      JOIN stops s ON s.id = o.stop_id
      JOIN users u ON u.id = o.traveler_id
-     LEFT JOIN payments p ON p.order_id = o.id
-     WHERE o.id = ?
-     LIMIT 1"
-);
+     LEFT JOIN payments p ON p.order_id = o.id";
+$stmt = $pdo->prepare($orderSql . ' WHERE o.id = ? LIMIT 1');
 $stmt->execute([$orderId]);
 $order = $stmt->fetch();
 
@@ -35,17 +32,45 @@ if (!$order) {
     exit;
 }
 
+// Multi-restaurant checkout: load every linked order (lead order first).
+$groupOrders = [$order];
+if (!empty($order['checkout_group'])) {
+    $gStmt = $pdo->prepare($orderSql . ' WHERE o.checkout_group = ? ORDER BY o.fee_amount DESC, o.created_at ASC');
+    $gStmt->execute([$order['checkout_group']]);
+    $groupOrders = $gStmt->fetchAll() ?: [$order];
+}
+
 $payload = json_decode($order['payload_raw'] ?? '{}', true) ?: [];
 $order['payment_phone'] = $payload['payment_phone'] ?? $order['traveler_phone'];
 
 $itemStmt = $pdo->prepare('SELECT item_name, unit_price, quantity, line_total FROM order_items WHERE order_id = ?');
-$itemStmt->execute([$order['id']]);
-$items = $itemStmt->fetchAll();
+$items = [];
+$isMulti = count($groupOrders) > 1;
+$totals = ['subtotal' => 0.0, 'fee_amount' => 0.0, 'platform_fee' => 0.0, 'bag_fee' => 0.0, 'bag_count' => 0, 'total_amount' => 0.0];
+foreach ($groupOrders as $go) {
+    $itemStmt->execute([$go['id']]);
+    foreach ($itemStmt->fetchAll() as $it) {
+        if ($isMulti) {
+            $it['item_name'] = $go['restaurant_name'] . ': ' . $it['item_name'];
+        }
+        $items[] = $it;
+    }
+    foreach ($totals as $k => $_) {
+        $totals[$k] += (float) ($go[$k] ?? 0);
+    }
+}
+
+// Present the whole checkout as one order to the customer / WhatsApp message.
+$lead = $groupOrders[0];
+$order = array_merge($order, $totals, [
+    'id'              => $lead['id'],
+    'restaurant_name' => implode(' + ', array_column($groupOrders, 'restaurant_name')),
+]);
 
 $orderRef   = '#' . strtoupper(substr($order['id'], 0, 8));
 $waMessage  = build_whatsapp_order_message($order, $items);
 $waUrl      = build_whatsapp_url($waMessage);
-$isApproved = ($order['status'] !== 'placed' && $order['payment_status'] === 'held_escrow');
+$isApproved = ($lead['status'] !== 'placed' && $lead['payment_status'] === 'held_escrow');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -137,6 +162,18 @@ $isApproved = ($order['status'] !== 'placed' && $order['payment_status'] === 'he
         <span class="subtle">Delivery</span>
         <span>K<?= number_format((float) $order['fee_amount'], 2) ?></span>
       </div>
+      <?php if ((float) $order['platform_fee'] > 0): ?>
+        <div class="summary-row">
+          <span class="subtle">Platform fee</span>
+          <span>K<?= number_format((float) $order['platform_fee'], 2) ?></span>
+        </div>
+      <?php endif; ?>
+      <?php if ((float) $order['bag_fee'] > 0): ?>
+        <div class="summary-row">
+          <span class="subtle">Plastic bags (<?= (int) $order['bag_count'] ?>)</span>
+          <span>K<?= number_format((float) $order['bag_fee'], 2) ?></span>
+        </div>
+      <?php endif; ?>
       <div class="summary-row total">
         <span>Total</span>
         <span style="color:var(--orange);">K<?= number_format((float) $order['total_amount'], 2) ?></span>

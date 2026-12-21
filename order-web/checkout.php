@@ -28,11 +28,13 @@ foreach ($allStops as $s) {
     $stopsById[$s['id']] = $s;
 }
 
-// Fetch restaurant prep time for accurate same-stop prep-time check
+// Fetch restaurant prep time (slowest kitchen in the cart) for the same-stop prep-time check
 $restaurantPrepMin = 15;
-if (!empty($cart['restaurant_id'])) {
-    $pStmt = $pdo->prepare('SELECT avg_prep_minutes FROM restaurants WHERE id = ?');
-    $pStmt->execute([$cart['restaurant_id']]);
+$cartRestaurantIds = array_values(array_filter(array_map(static fn($g) => $g['restaurant_id'], $cart['restaurants'] ?? [])));
+if ($cartRestaurantIds) {
+    $ph = implode(',', array_fill(0, count($cartRestaurantIds), '?'));
+    $pStmt = $pdo->prepare("SELECT MAX(avg_prep_minutes) FROM restaurants WHERE id IN ($ph)");
+    $pStmt->execute($cartRestaurantIds);
     $pVal = $pStmt->fetchColumn();
     if ($pVal) $restaurantPrepMin = (int) $pVal;
 }
@@ -87,45 +89,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     if ($error === '') {
         $pdo->beginTransaction();
         try {
-            $restaurantId = $cart['restaurant_id'];
-            $stopId       = $cart['stop_id'];
+            $stopId = $cart['stop_id'];
 
+            // Validate every restaurant + item in the cart and re-price from the DB.
             $restStmt = $pdo->prepare(
                 "SELECT id, name, station_location, stop_id, avg_prep_minutes
                  FROM restaurants
                  WHERE id = ? AND approval_status = 'approved' AND is_open = true"
             );
-            $restStmt->execute([$restaurantId]);
-            $restaurant = $restStmt->fetch();
-            if (!$restaurant) {
-                throw new Exception('Restaurant is closed.');
-            }
+            $mStmt = $pdo->prepare(
+                "SELECT id, name, price, category
+                 FROM menu_items
+                 WHERE id = ? AND restaurant_id = ? AND approval_status = 'approved' AND is_available = true"
+            );
 
-            $subtotal = 0.0;
-            $lineItems = [];
-            $summaryParts = [];
-            foreach ($cart['items'] as $ci) {
-                $mStmt = $pdo->prepare(
-                    "SELECT id, name, price
-                     FROM menu_items
-                     WHERE id = ? AND restaurant_id = ? AND approval_status = 'approved' AND is_available = true"
-                );
-                $mStmt->execute([$ci['id'], $restaurantId]);
-                $menuItem = $mStmt->fetch();
-                if (!$menuItem) {
-                    throw new Exception('An item in your cart is unavailable.');
+            $orderGroups = [];   // one order per restaurant
+            $allPriced   = [];   // every line, for cart-level fees
+            $maxPrep     = 0;
+            foreach (cart_groups(array_values($cart['items'])) as $grp) {
+                $restStmt->execute([$grp['restaurant_id']]);
+                $restaurant = $restStmt->fetch();
+                if (!$restaurant) {
+                    throw new Exception(($grp['restaurant_name'] ?: 'A restaurant') . ' is closed. Remove its items to continue.');
                 }
-                $qty = max(1, (int) $ci['qty']);
-                $lineTotal = round((float) $menuItem['price'] * $qty, 2);
-                $subtotal += $lineTotal;
-                $lineItems[] = [$menuItem['id'], $menuItem['name'], $menuItem['price'], $qty, $lineTotal];
-                $summaryParts[] = "{$qty} x {$menuItem['name']}";
+                if ($restaurant['stop_id'] !== $stopId) {
+                    throw new Exception('All items must be collected at the same stop.');
+                }
+                $maxPrep = max($maxPrep, (int) $restaurant['avg_prep_minutes']);
+
+                $gSubtotal = 0.0;
+                $lineItems = [];
+                $summaryParts = [];
+                foreach ($grp['items'] as $ci) {
+                    $mStmt->execute([$ci['id'], $restaurant['id']]);
+                    $menuItem = $mStmt->fetch();
+                    if (!$menuItem) {
+                        throw new Exception('An item in your cart is unavailable.');
+                    }
+                    $qty = max(1, (int) $ci['qty']);
+                    $lineTotal = round((float) $menuItem['price'] * $qty, 2);
+                    $gSubtotal += $lineTotal;
+                    $lineItems[] = [$menuItem['id'], $menuItem['name'], $menuItem['price'], $qty, $lineTotal];
+                    $summaryParts[] = "{$qty} x {$menuItem['name']}";
+                    $allPriced[] = ['price' => $menuItem['price'], 'qty' => $qty, 'category' => $menuItem['category'] ?? 'food'];
+                }
+                $orderGroups[] = [
+                    'restaurant'   => $restaurant,
+                    'subtotal'     => round($gSubtotal, 2),
+                    'line_items'   => $lineItems,
+                    'summary'      => implode(', ', $summaryParts),
+                ];
+            }
+            if (!$orderGroups) {
+                throw new Exception('Your cart is empty.');
             }
 
-            $fee = FeeCalculator::calculate((int) $restaurant['station_location']);
-            $grandTotal = FeeCalculator::grandTotal($subtotal, $fee['amount']);
-            $commission = round($subtotal * (PLATFORM_COMMISSION_PERCENT / 100), 2);
-            $orderSummary = implode(', ', $summaryParts);
+            $fees = FeeCalculator::breakdown($allPriced);
+            if ($fees['food_count'] > FeeCalculator::MAX_FOOD_ITEMS) {
+                throw new Exception('Maximum ' . FeeCalculator::MAX_FOOD_ITEMS . ' food items per order.');
+            }
+            $restaurant = $orderGroups[0]['restaurant'];
+            $restaurant['avg_prep_minutes'] = $maxPrep;
 
             // Compute ETA using live GPS (Google Maps or Haversine) OR bidirectional stop-to-stop at 90 km/h bus speed limit
             $destStop = $stopsById[$stopId] ?? null;
@@ -158,8 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             }
 
             $estimatedArrival = $etaBaseTime->modify("+{$durationSec} seconds");
-            $travelerId   = $user['id'];
-            $approvalCode = generate_approval_code($pdo);
+            $travelerId = $user['id'];
 
             if ($checkoutType === 'mobile_money') {
                 $paymentMethod  = in_array($momoNetwork, ['mtn_momo', 'airtel_money'], true) ? $momoNetwork : 'mtn_momo';
@@ -168,6 +191,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                 $paymentMethod  = 'whatsapp';
                 $paymentChannel = 'whatsapp';
             }
+
+            // One order per restaurant. Cart-level fees (delivery, platform, plastic
+            // bags) are charged once on the first (lead) order; linked orders share a
+            // checkout_group and carry only their own items.
+            $checkoutGroup = count($orderGroups) > 1 ? bin2hex(random_bytes(8)) : null;
 
             $orderStmt = $pdo->prepare(
                 "INSERT INTO orders (
@@ -184,89 +212,138 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                     ?, ?, ?
                  ) RETURNING id"
             );
-            $orderStmt->execute([
-                $travelerId,
-                $restaurantId,
-                $stopId,
-                $travelerLat,
-                $travelerLng,
-                $busName,
-                $orderSummary,
-                $departureTime->format(DateTimeInterface::ATOM),
-                $estimatedArrival->format(DateTimeInterface::ATOM),
-                $etaSource,
-                $subtotal,
-                $fee['type'],
-                $fee['amount'],
-                $grandTotal,
-                $commission,
-                $notes ?: null,
-                $approvalCode,
-                $paymentChannel,
-            ]);
-            $orderId = (string) $orderStmt->fetchColumn();
-
             $itemStmt = $pdo->prepare(
                 'INSERT INTO order_items (order_id, menu_item_id, item_name, unit_price, quantity, line_total)
                  VALUES (?, ?, ?, ?, ?, ?)'
             );
-            foreach ($lineItems as $li) {
-                $itemStmt->execute([$orderId, ...$li]);
-            }
-
+            $histStmt = $pdo->prepare(
+                "INSERT INTO order_status_history (order_id, status, changed_by, note)
+                 VALUES (?, 'placed', ?, ?)"
+            );
+            $payStmt = $pdo->prepare(
+                "INSERT INTO payments (order_id, method, status, amount, provider_reference, payload_raw)
+                 VALUES (?, ?, 'pending', ?, ?, ?)"
+            );
             $histNote = $checkoutType === 'whatsapp'
                 ? 'Web order placed via WhatsApp — awaiting admin payment verification'
                 : 'Web order placed via Mobile Money — awaiting admin payment verification';
 
-            $pdo->prepare(
-                "INSERT INTO order_status_history (order_id, status, changed_by, note)
-                 VALUES (?, 'placed', ?, ?)"
-            )->execute([$orderId, $travelerId, $histNote]);
+            $created = [];
+            foreach ($orderGroups as $idx => $og) {
+                $isLead      = $idx === 0;
+                $oSubtotal   = $og['subtotal'];
+                $deliveryFee = $isLead ? $fees['delivery_fee'] : 0.0;
+                $platformFee = $isLead ? $fees['platform_fee'] : 0.0;
+                $bagFee      = $isLead ? $fees['bag_fee'] : 0.0;
+                $bagCount    = $isLead ? $fees['bag_count'] : 0;
+                $oTotal      = round($oSubtotal + $deliveryFee + $platformFee + $bagFee, 2);
+                $commission  = round($oSubtotal * (PLATFORM_COMMISSION_PERCENT / 100), 2);
+                $approvalCode = generate_approval_code($pdo);
 
-            $txRef = 'web-' . substr($orderId, 0, 8);
-            $payload = [
-                'source'        => 'order_web',
-                'checkout_type' => $checkoutType,
-                'payment_phone' => $paymentPhone ?: $user['phone'],
-                'whatsapp_to'   => WHATSAPP_ORDER_NUMBER,
-            ];
-            $pdo->prepare(
-                "INSERT INTO payments (order_id, method, status, amount, provider_reference, payload_raw)
-                 VALUES (?, ?, 'pending', ?, ?, ?)"
-            )->execute([$orderId, $paymentMethod, $grandTotal, $txRef, json_encode($payload)]);
+                $orderStmt->execute([
+                    $travelerId,
+                    $og['restaurant']['id'],
+                    $stopId,
+                    $travelerLat,
+                    $travelerLng,
+                    $busName,
+                    $og['summary'],
+                    $departureTime->format(DateTimeInterface::ATOM),
+                    $estimatedArrival->format(DateTimeInterface::ATOM),
+                    $etaSource,
+                    $oSubtotal,
+                    'delivery',
+                    $deliveryFee,
+                    $oTotal,
+                    $commission,
+                    $notes ?: null,
+                    $approvalCode,
+                    $paymentChannel,
+                ]);
+                $orderId = (string) $orderStmt->fetchColumn();
+
+                foreach ($og['line_items'] as $li) {
+                    $itemStmt->execute([$orderId, ...$li]);
+                }
+                $histStmt->execute([
+                    $orderId,
+                    $travelerId,
+                    $histNote . ($checkoutGroup ? ' (multi-restaurant checkout ' . $checkoutGroup . ')' : ''),
+                ]);
+
+                $payload = [
+                    'source'         => 'order_web',
+                    'checkout_type'  => $checkoutType,
+                    'payment_phone'  => $paymentPhone ?: $user['phone'],
+                    'whatsapp_to'    => WHATSAPP_ORDER_NUMBER,
+                    'checkout_group' => $checkoutGroup,
+                    'fees'           => $isLead ? $fees : null,
+                ];
+                $payStmt->execute([$orderId, $paymentMethod, $oTotal, 'web-' . substr($orderId, 0, 8), json_encode($payload)]);
+
+                $created[] = [
+                    'id'              => $orderId,
+                    'restaurant_name' => $og['restaurant']['name'],
+                    'line_items'      => $og['line_items'],
+                    'platform_fee'    => $platformFee,
+                    'bag_fee'         => $bagFee,
+                    'bag_count'       => $bagCount,
+                ];
+            }
 
             $pdo->commit();
-            if ($busPlate !== '') {
+
+            foreach ($created as $co) {
+                if ($busPlate !== '') {
+                    try {
+                        $pdo->prepare('UPDATE orders SET bus_plate = ? WHERE id = ?')->execute([$busPlate, $co['id']]);
+                    } catch (Throwable $e) {
+                        // Safe fallback if migration 015 hasn't been executed yet; bus_name already includes the plate.
+                    }
+                }
                 try {
-                    $pdo->prepare('UPDATE orders SET bus_plate = ? WHERE id = ?')->execute([$busPlate, $orderId]);
+                    $pdo->prepare('UPDATE orders SET platform_fee = ?, bag_fee = ?, bag_count = ?, checkout_group = ? WHERE id = ?')
+                        ->execute([$co['platform_fee'], $co['bag_fee'], $co['bag_count'], $checkoutGroup, $co['id']]);
                 } catch (Throwable $e) {
-                    // Safe fallback if migration 015 hasn't been executed yet; bus_name already includes the plate.
+                    // Migration 016 not yet applied; total_amount already includes every fee.
                 }
             }
             cart_clear();
 
-            $emailItems = array_map(static fn($li) => [
-                'item_name'  => $li[1],
-                'quantity'   => $li[3],
-                'line_total' => $li[4],
-            ], $lineItems);
+            // One approval email for the whole checkout (the lead order's code
+            // approves every linked order in the group).
+            $leadId    = $created[0]['id'];
+            $leadCode  = $pdo->prepare('SELECT approval_code FROM orders WHERE id = ?');
+            $leadCode->execute([$leadId]);
+            $leadApprovalCode = (string) $leadCode->fetchColumn();
+            $multi = count($created) > 1;
+            $emailItems = [];
+            foreach ($created as $co) {
+                foreach ($co['line_items'] as $li) {
+                    $emailItems[] = [
+                        'item_name'  => ($multi ? $co['restaurant_name'] . ': ' : '') . $li[1],
+                        'quantity'   => $li[3],
+                        'line_total' => $li[4],
+                    ];
+                }
+            }
             send_agent_approval_code_email(
                 $agentDutyEmail,
                 [
-                    'id'              => $orderId,
-                    'total_amount'    => $grandTotal,
+                    'id'              => $leadId,
+                    'total_amount'    => $fees['grand_total'],
                     'traveler_name'   => $user['full_name'],
                     'traveler_phone'  => $user['phone'],
-                    'restaurant_name' => $restaurant['name'],
+                    'restaurant_name' => implode(' + ', array_column($created, 'restaurant_name')),
                     'stop_name'       => $cart['stop_name'] ?? '',
                     'bus_name'        => $busName,
                 ],
                 $emailItems,
-                $approvalCode,
-                admin_approval_link_by_order($orderId)
+                $leadApprovalCode,
+                admin_approval_link_by_order($leadId)
             );
 
-            header('Location: order_confirmation.php?order_id=' . rawurlencode($orderId));
+            header('Location: order_confirmation.php?order_id=' . rawurlencode($leadId));
             exit;
         } catch (Exception $e) {
             $pdo->rollBack();
@@ -321,11 +398,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             </span>
           </div>
 
-          <?php foreach ($cart['items'] as $item): ?>
+          <?php foreach ($cart['restaurants'] as $grp): ?>
+            <?php if ($cart['restaurant_count'] > 1): ?>
+              <div class="subtle" style="margin-top:10px;font-weight:700;text-transform:capitalize;color:var(--blue-dark);"><?= h($grp['restaurant_name']) ?></div>
+            <?php endif; ?>
+            <?php foreach ($grp['items'] as $item): ?>
             <div class="summary-row" style="border-bottom:1px solid var(--line);">
               <div>
                 <div style="font-weight:600;text-transform:capitalize;"><?= h($item['name']) ?></div>
-                <div class="subtle">K<?= number_format((float) $item['price'], 2) ?></div>
+                <div class="subtle">K<?= number_format((float) $item['price'], 2) ?><?= ($item['category'] ?? 'food') !== 'food' ? ' &middot; ' . h(ucfirst($item['category'])) : '' ?></div>
               </div>
               <div class="qty-ctrl">
                 <button type="button" class="qty-btn" onclick="updateQty('<?= h($item['id']) ?>', <?= (int) $item['qty'] - 1 ?>)">-</button>
@@ -333,7 +414,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                 <button type="button" class="qty-btn" onclick="updateQty('<?= h($item['id']) ?>', <?= (int) $item['qty'] + 1 ?>)">+</button>
               </div>
             </div>
+            <?php endforeach; ?>
           <?php endforeach; ?>
+
+          <div class="subtle" style="margin-top:8px;font-size:12px;">
+            Food items: <?= (int) $cart['food_count'] ?>/<?= (int) $cart['max_food'] ?> &middot; drinks &amp; extras don't change the delivery fee
+          </div>
 
           <div style="margin-top:8px;">
             <div class="summary-row">
@@ -341,8 +427,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
               <span>K<?= number_format((float) $cart['subtotal'], 2) ?></span>
             </div>
             <div class="summary-row">
-              <span class="subtle">Delivery</span>
+              <span class="subtle">Delivery (<?= (int) $cart['food_count'] ?> food item<?= (int) $cart['food_count'] === 1 ? '' : 's' ?>)</span>
               <span>K<?= number_format((float) $cart['delivery_fee'], 2) ?></span>
+            </div>
+            <div class="summary-row">
+              <span class="subtle">Platform fee</span>
+              <span>K<?= number_format((float) $cart['platform_fee'], 2) ?></span>
+            </div>
+            <div class="summary-row">
+              <span class="subtle">Plastic bag<?= (int) $cart['bag_count'] === 1 ? '' : 's' ?> (<?= (int) $cart['bag_count'] ?> &times; K<?= number_format(FeeCalculator::BAG_PRICE, 2) ?>)</span>
+              <span>K<?= number_format((float) $cart['bag_fee'], 2) ?></span>
             </div>
             <div class="summary-row total">
               <span>Total</span>
@@ -697,11 +791,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     }
 
     async function updateQty(menuItemId, newQty) {
-      await fetch('api/cart.php', {
+      const res = await fetch('api/cart.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'update', menu_item_id: menuItemId, qty: newQty })
       });
+      try {
+        const data = await res.json();
+        if (!data.success && data.error) {
+          alert(data.error);
+          return;
+        }
+      } catch (e) {}
       window.location.reload();
     }
 

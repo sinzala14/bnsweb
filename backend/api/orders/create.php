@@ -75,8 +75,9 @@ try {
     $subtotal = 0;
     $lineItems = [];
     $summaryParts = [];
+    $pricedItems = [];
     foreach ($items as $item) {
-        $stmt = $pdo->prepare('SELECT id, name, price FROM menu_items WHERE id = ? AND restaurant_id = ? AND is_available = true');
+        $stmt = $pdo->prepare('SELECT id, name, price, category FROM menu_items WHERE id = ? AND restaurant_id = ? AND is_available = true');
         $stmt->execute([$item['menu_item_id'], $restaurantId]);
         $menuItem = $stmt->fetch();
         if (!$menuItem) {
@@ -87,9 +88,15 @@ try {
         $subtotal += $lineTotal;
         $lineItems[] = [$menuItem['id'], $menuItem['name'], $menuItem['price'], $qty, $lineTotal];
         $summaryParts[] = "{$qty} x {$menuItem['name']}";
+        $pricedItems[] = ['price' => $menuItem['price'], 'qty' => $qty, 'category' => $menuItem['category'] ?? 'food'];
+    }
+    $fees = FeeCalculator::breakdown($pricedItems);
+    if ($fees['food_count'] > FeeCalculator::MAX_FOOD_ITEMS) {
+        throw new Exception('Maximum ' . FeeCalculator::MAX_FOOD_ITEMS . ' food items per order.');
     }
     $orderSummary = implode(', ', $summaryParts);
-    $grandTotal = FeeCalculator::grandTotal($subtotal, $fee['amount']);
+    $fee['amount'] = $fees['delivery_fee'];
+    $grandTotal = $fees['grand_total'];
     $commission = round($subtotal * (PLATFORM_COMMISSION_PERCENT / 100), 2);
 
     $orderStmt = $pdo->prepare(
@@ -141,6 +148,13 @@ try {
 
     $pdo->commit();
 
+    try {
+        $pdo->prepare('UPDATE orders SET platform_fee = ?, bag_fee = ?, bag_count = ? WHERE id = ?')
+            ->execute([$fees['platform_fee'], $fees['bag_fee'], $fees['bag_count'], $orderId]);
+    } catch (Throwable $e) {
+        // Migration 016 not yet applied; total_amount already includes all fees.
+    }
+
     // FIREBASE PLACEHOLDER: notify the restaurant's vendor device(s) of a new order.
     // firebase_send_push($vendorDeviceToken, 'New order', "Order #$orderId just came in");
 
@@ -149,6 +163,9 @@ try {
         'subtotal' => $subtotal,
         'fee_type' => $fee['type'],
         'fee_amount' => $fee['amount'],
+        'platform_fee' => $fees['platform_fee'],
+        'bag_count' => $fees['bag_count'],
+        'bag_fee' => $fees['bag_fee'],
         'grand_total' => $grandTotal,
         'estimated_arrival' => $estimatedArrival->format(DateTimeInterface::ATOM),
         'payment' => $charge,

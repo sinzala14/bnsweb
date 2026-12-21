@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             trim($_POST['name']),
             trim($_POST['description'] ?? '') ?: null,
             (float) $_POST['price'],
-            in_array($_POST['category'] ?? '', ['food', 'drink'], true) ? $_POST['category'] : 'food',
+            in_array($_POST['category'] ?? '', ['food', 'drink', 'extra'], true) ? $_POST['category'] : 'food',
             isset($_POST['is_featured']) ? 't' : 'f',
             $imageUrl,
         ]);
@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 trim($_POST['name']),
                 trim($_POST['description'] ?? '') ?: null,
                 (float) $_POST['price'],
-                in_array($_POST['category'] ?? '', ['food', 'drink'], true) ? $_POST['category'] : 'food',
+                in_array($_POST['category'] ?? '', ['food', 'drink', 'extra'], true) ? $_POST['category'] : 'food',
                 $newImageUrl,
                 $_POST['item_id'],
             ]);
@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 trim($_POST['name']),
                 trim($_POST['description'] ?? '') ?: null,
                 (float) $_POST['price'],
-                in_array($_POST['category'] ?? '', ['food', 'drink'], true) ? $_POST['category'] : 'food',
+                in_array($_POST['category'] ?? '', ['food', 'drink', 'extra'], true) ? $_POST['category'] : 'food',
                 $_POST['item_id'],
             ]);
         }
@@ -148,7 +148,7 @@ include __DIR__ . '/includes/layout_top.php';
         <label>Category</label>
         <select name="category">
           <option value="food">Food</option>
-          <option value="drink">Drink</option>
+          <option value="drink">Drink</option><option value="extra">Extra (e.g. extra chips)</option>
         </select>
       </div>
       <div class="form-row"><label>Photo</label><input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif"></div>
@@ -219,6 +219,7 @@ include __DIR__ . '/includes/layout_top.php';
               <select name="category">
                 <option value="food" <?= $i['category'] === 'food' ? 'selected' : '' ?>>Food</option>
                 <option value="drink" <?= $i['category'] === 'drink' ? 'selected' : '' ?>>Drink</option>
+                    <option value="extra" <?= $i['category'] === 'extra' ? 'selected' : '' ?>>Extra</option>
               </select>
             </div>
             <div class="form-row" style="margin:0;"><label>New Photo (optional)</label><input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif"></div>

@@ -79,7 +79,7 @@ CREATE TABLE menu_items (
     name            VARCHAR(150) NOT NULL,
     description     TEXT,
     price           NUMERIC(10,2) NOT NULL,
-    category        VARCHAR(10) NOT NULL DEFAULT 'food' CHECK (category IN ('food', 'drink')),
+    category        VARCHAR(10) NOT NULL DEFAULT 'food' CHECK (category IN ('food', 'drink', 'extra')),
     is_featured     BOOLEAN NOT NULL DEFAULT false,  -- admin-curated "Today's Specials" on the Home screen
     is_available    BOOLEAN NOT NULL DEFAULT true,
     image_url       TEXT,   -- set by the vendor or admin when adding the item; price is not editable after creation
@@ -106,8 +106,12 @@ CREATE TABLE orders (
     last_eta_update       TIMESTAMPTZ NOT NULL DEFAULT now(),
     subtotal              NUMERIC(10,2),
     fee_type              VARCHAR(10) CHECK (fee_type IN ('pickup', 'delivery')),
-    fee_amount            NUMERIC(10,2) NOT NULL DEFAULT 0,
-    total_amount          NUMERIC(10,2) NOT NULL,   -- grand total: subtotal + fee_amount
+    fee_amount            NUMERIC(10,2) NOT NULL DEFAULT 0,          -- delivery fee (by number of food items)
+    platform_fee          NUMERIC(10,2) NOT NULL DEFAULT 0,
+    bag_fee               NUMERIC(10,2) NOT NULL DEFAULT 0,
+    bag_count             INTEGER       NOT NULL DEFAULT 0,
+    checkout_group        VARCHAR(32),                                -- links orders placed together from several restaurants
+    total_amount          NUMERIC(10,2) NOT NULL,   -- grand total: subtotal + all fees
     commission_amount     NUMERIC(10,2) NOT NULL DEFAULT 0,
     special_instructions  TEXT,
     approval_code         VARCHAR(16) UNIQUE,

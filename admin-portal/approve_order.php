@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $pdo->beginTransaction();
             try {
-                $check = $pdo->prepare('SELECT id, status, approval_code, total_amount FROM orders WHERE id = ? FOR UPDATE');
+                $check = $pdo->prepare('SELECT * FROM orders WHERE id = ? FOR UPDATE');
                 $check->execute([$orderId]);
                 $target = $check->fetch();
 
@@ -107,42 +107,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new Exception('This order is already "' . $target['status'] . '".');
                 }
 
+                // Multi-restaurant checkout: approving/rejecting one order applies to
+                // every still-pending order in the same checkout group.
+                $groupOrders = [['id' => $target['id'], 'approval_code' => $target['approval_code']]];
+                if (!empty($target['checkout_group'])) {
+                    $gStmt = $pdo->prepare("SELECT id, approval_code FROM orders WHERE checkout_group = ? AND status = 'placed' FOR UPDATE");
+                    $gStmt->execute([$target['checkout_group']]);
+                    $groupOrders = $gStmt->fetchAll() ?: $groupOrders;
+                }
+                $groupIds = array_column($groupOrders, 'id');
+                $refList  = implode(', ', array_map(static fn($id) => '#' . strtoupper(substr($id, 0, 8)), $groupIds));
+
                 if ($action === 'approve') {
-                    $expectedCode = strtoupper((string) ($target['approval_code'] ?? ''));
-                    if ($expectedCode !== '' && !hash_equals($expectedCode, $enteredCode)) {
-                        throw new Exception('Invalid Approval Code. Enter the exact code emailed to the Agent on Duty.');
+                    $validCodes = array_filter(array_map(static fn($g) => strtoupper((string) ($g['approval_code'] ?? '')), $groupOrders));
+                    if ($validCodes) {
+                        $codeOk = false;
+                        foreach ($validCodes as $vc) {
+                            if (hash_equals($vc, $enteredCode)) {
+                                $codeOk = true;
+                            }
+                        }
+                        if (!$codeOk) {
+                            throw new Exception('Invalid Approval Code. Enter the exact code emailed to the Agent on Duty.');
+                        }
                     }
-
-                    $pdo->prepare(
-                        "UPDATE orders
-                         SET status = 'confirmed',
-                             approved_by = ?,
-                             approved_at = now(),
-                             payment_reference = ?,
-                             updated_at = now()
-                         WHERE id = ?"
-                    )->execute([$employee['id'], $paymentRef ?: 'Approved by ' . $employee['full_name'], $orderId]);
-
-                    $pdo->prepare(
-                        "UPDATE payments
-                         SET status = 'held_escrow',
-                             provider_reference = COALESCE(NULLIF(?, ''), provider_reference),
-                             updated_at = now()
-                         WHERE order_id = ?"
-                    )->execute([$paymentRef, $orderId]);
 
                     $note = 'Approved via Employee PIN (' . $employee['full_name'] . ') & emailed approval code — sent to restaurant';
                     if ($paymentRef !== '') {
                         $note .= ' — Ref: ' . $paymentRef;
                     }
-                    $pdo->prepare(
-                        "INSERT INTO order_status_history (order_id, status, changed_by, note)
-                         VALUES (?, 'confirmed', ?, ?)"
-                    )->execute([$orderId, $employee['id'], $note]);
+                    if (count($groupIds) > 1) {
+                        $note .= ' — multi-restaurant checkout ' . $refList;
+                    }
+
+                    foreach ($groupIds as $gid) {
+                        $pdo->prepare(
+                            "UPDATE orders
+                             SET status = 'confirmed',
+                                 approved_by = ?,
+                                 approved_at = now(),
+                                 payment_reference = ?,
+                                 updated_at = now()
+                             WHERE id = ?"
+                        )->execute([$employee['id'], $paymentRef ?: 'Approved by ' . $employee['full_name'], $gid]);
+
+                        $pdo->prepare(
+                            "UPDATE payments
+                             SET status = 'held_escrow',
+                                 provider_reference = COALESCE(NULLIF(?, ''), provider_reference),
+                                 updated_at = now()
+                             WHERE order_id = ?"
+                        )->execute([$paymentRef, $gid]);
+
+                        $pdo->prepare(
+                            "INSERT INTO order_status_history (order_id, status, changed_by, note)
+                             VALUES (?, 'confirmed', ?, ?)"
+                        )->execute([$gid, $employee['id'], $note]);
+                    }
 
                     $pdo->commit();
 
-                    // Push notification to the restaurant via FCM HTTP v1
+                    // Push notification to each restaurant via FCM HTTP v1
                     $pushStmt = $pdo->prepare(
                         "SELECT r.firebase_device_token AS rest_token, u.firebase_device_token AS owner_token,
                                 o.total_amount, cust.full_name AS customer_name
@@ -152,41 +177,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          JOIN users cust ON cust.id = o.traveler_id
                          WHERE o.id = ?"
                     );
-                    $pushStmt->execute([$orderId]);
-                    $pInfo = $pushStmt->fetch();
-                    $deviceToken = $pInfo['rest_token'] ?: ($pInfo['owner_token'] ?? '');
-                    if ($deviceToken !== '') {
-                        $refShort = strtoupper(substr($orderId, 0, 8));
-                        firebase_send_push(
-                            $deviceToken,
-                            'New Approved Order #' . $refShort,
-                            ($pInfo['customer_name'] ?? 'Traveler') . ' — K' . number_format((float) ($pInfo['total_amount'] ?? 0), 2),
-                            ['order_id' => $orderId, 'type' => 'new_order']
-                        );
+                    foreach ($groupIds as $gid) {
+                        $pushStmt->execute([$gid]);
+                        $pInfo = $pushStmt->fetch();
+                        $deviceToken = $pInfo ? ($pInfo['rest_token'] ?: ($pInfo['owner_token'] ?? '')) : '';
+                        if ($deviceToken !== '') {
+                            $refShort = strtoupper(substr($gid, 0, 8));
+                            firebase_send_push(
+                                $deviceToken,
+                                'New Approved Order #' . $refShort,
+                                ($pInfo['customer_name'] ?? 'Traveler') . ' — K' . number_format((float) ($pInfo['total_amount'] ?? 0), 2),
+                                ['order_id' => $gid, 'type' => 'new_order']
+                            );
+                        }
                     }
 
-                    $flashSuccess = 'Order #' . strtoupper(substr($orderId, 0, 8)) . ' APPROVED by ' . $employee['full_name'] . ' and sent straight to the restaurant!';
+                    $flashSuccess = 'Order ' . $refList . ' APPROVED by ' . $employee['full_name'] . ' and sent straight to the restaurant' . (count($groupIds) > 1 ? 's' : '') . '!';
                 } else {
-                    $pdo->prepare(
-                        "UPDATE orders
-                         SET status = 'cancelled',
-                             approved_by = ?,
-                             approved_at = now(),
-                             payment_reference = ?,
-                             updated_at = now()
-                         WHERE id = ?"
-                    )->execute([$employee['id'], $paymentRef ?: 'Cancelled by ' . $employee['full_name'], $orderId]);
+                    foreach ($groupIds as $gid) {
+                        $pdo->prepare(
+                            "UPDATE orders
+                             SET status = 'cancelled',
+                                 approved_by = ?,
+                                 approved_at = now(),
+                                 payment_reference = ?,
+                                 updated_at = now()
+                             WHERE id = ?"
+                        )->execute([$employee['id'], $paymentRef ?: 'Cancelled by ' . $employee['full_name'], $gid]);
 
-                    $pdo->prepare("UPDATE payments SET status = 'failed', updated_at = now() WHERE order_id = ?")
-                        ->execute([$orderId]);
+                        $pdo->prepare("UPDATE payments SET status = 'failed', updated_at = now() WHERE order_id = ?")
+                            ->execute([$gid]);
 
-                    $pdo->prepare(
-                        "INSERT INTO order_status_history (order_id, status, changed_by, note)
-                         VALUES (?, 'cancelled', ?, ?)"
-                    )->execute([$orderId, $employee['id'], 'Order cancelled by ' . $employee['full_name']]);
+                        $pdo->prepare(
+                            "INSERT INTO order_status_history (order_id, status, changed_by, note)
+                             VALUES (?, 'cancelled', ?, ?)"
+                        )->execute([$gid, $employee['id'], 'Order cancelled by ' . $employee['full_name']]);
+                    }
 
                     $pdo->commit();
-                    $flashSuccess = 'Order #' . strtoupper(substr($orderId, 0, 8)) . ' cancelled by ' . $employee['full_name'] . '.';
+                    $flashSuccess = 'Order ' . $refList . ' cancelled by ' . $employee['full_name'] . '.';
                 }
             } catch (Exception $e) {
                 $pdo->rollBack();
@@ -229,8 +258,32 @@ if ($orderIdParam !== '' && preg_match('/^[0-9a-f-]{36}$/i', $orderIdParam)) {
 
 if ($selectedOrder) {
     $iStmt = $pdo->prepare('SELECT item_name, unit_price, quantity, line_total FROM order_items WHERE order_id = ?');
-    $iStmt->execute([$selectedOrder['id']]);
-    $selectedItems = $iStmt->fetchAll();
+    $groupRows = [$selectedOrder];
+    if (!empty($selectedOrder['checkout_group'])) {
+        // Multi-restaurant checkout: show (and verify) the whole group as one payment.
+        $gStmt = $pdo->prepare($baseSelect . 'WHERE o.checkout_group = ? ORDER BY o.fee_amount DESC, o.created_at ASC');
+        $gStmt->execute([$selectedOrder['checkout_group']]);
+        $groupRows = $gStmt->fetchAll() ?: $groupRows;
+    }
+    $isMultiGroup = count($groupRows) > 1;
+    $sum = ['subtotal' => 0.0, 'fee_amount' => 0.0, 'platform_fee' => 0.0, 'bag_fee' => 0.0, 'bag_count' => 0, 'total_amount' => 0.0];
+    foreach ($groupRows as $gr) {
+        $iStmt->execute([$gr['id']]);
+        foreach ($iStmt->fetchAll() as $it) {
+            if ($isMultiGroup) {
+                $it['item_name'] = $gr['restaurant_name'] . ': ' . $it['item_name'];
+            }
+            $selectedItems[] = $it;
+        }
+        foreach ($sum as $k => $_) {
+            $sum[$k] += (float) ($gr[$k] ?? 0);
+        }
+    }
+    if ($isMultiGroup) {
+        $selectedOrder = array_merge($selectedOrder, $sum, [
+            'restaurant_name' => implode(' + ', array_column($groupRows, 'restaurant_name')),
+        ]);
+    }
 } elseif (($orderIdParam !== '' || $lookupInput !== '') && $flashError === '' && $flashSuccess === '') {
     $flashError = 'No matching order found.';
 }
@@ -324,6 +377,13 @@ if (!$isLoggedIn):
             <span>K<?= number_format((float) $it['line_total'], 2) ?></span>
           </div>
         <?php endforeach; ?>
+        <div class="summary-row"><span class="subtle">Delivery Fee</span><span>K<?= number_format((float) $selectedOrder['fee_amount'], 2) ?></span></div>
+        <?php if ((float) ($selectedOrder['platform_fee'] ?? 0) > 0): ?>
+          <div class="summary-row"><span class="subtle">Platform Fee</span><span>K<?= number_format((float) $selectedOrder['platform_fee'], 2) ?></span></div>
+        <?php endif; ?>
+        <?php if ((float) ($selectedOrder['bag_fee'] ?? 0) > 0): ?>
+          <div class="summary-row"><span class="subtle">Plastic Bags (<?= (int) $selectedOrder['bag_count'] ?>)</span><span>K<?= number_format((float) $selectedOrder['bag_fee'], 2) ?></span></div>
+        <?php endif; ?>
         <div class="summary-row total" style="margin-bottom:16px;">
           <span>Verify Total</span>
           <span style="color:var(--orange);">K<?= number_format((float) $selectedOrder['total_amount'], 2) ?></span>
@@ -429,6 +489,12 @@ include __DIR__ . '/includes/layout_top.php';
           <tr><td style="text-transform:capitalize;"><?= htmlspecialchars($it['item_name']) ?></td><td><?= (int) $it['quantity'] ?></td><td>K<?= number_format((float) $it['line_total'], 2) ?></td></tr>
         <?php endforeach; ?>
         <tr><td colspan="2" class="subtle">Delivery Fee</td><td>K<?= number_format((float) $selectedOrder['fee_amount'], 2) ?></td></tr>
+              <?php if ((float) ($selectedOrder['platform_fee'] ?? 0) > 0): ?>
+                <tr><td colspan="2" class="subtle">Platform Fee</td><td>K<?= number_format((float) $selectedOrder['platform_fee'], 2) ?></td></tr>
+              <?php endif; ?>
+              <?php if ((float) ($selectedOrder['bag_fee'] ?? 0) > 0): ?>
+                <tr><td colspan="2" class="subtle">Plastic Bags (<?= (int) $selectedOrder['bag_count'] ?>)</td><td>K<?= number_format((float) $selectedOrder['bag_fee'], 2) ?></td></tr>
+              <?php endif; ?>
         <tr><td colspan="2"><strong>Grand Total</strong></td><td><strong>K<?= number_format((float) $selectedOrder['total_amount'], 2) ?></strong></td></tr>
       </tbody>
     </table>

@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 $restaurantId = $_POST['restaurant_id'] ?? null;
 $name = trim($_POST['name'] ?? '');
 $price = $_POST['price'] ?? null;
-$category = in_array($_POST['category'] ?? '', ['food', 'drink']) ? $_POST['category'] : 'food';
+$category = in_array($_POST['category'] ?? '', ['food', 'drink', 'extra']) ? $_POST['category'] : 'food';
 $description = $_POST['description'] ?? null;
 
 if (!$restaurantId || !vendor_owns_restaurant($pdo, $restaurantId, $claims['sub'])) {
