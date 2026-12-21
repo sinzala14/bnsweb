@@ -199,7 +199,8 @@ svg.ico-lg { width: 24px; height: 24px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .hero-right {
@@ -207,6 +208,7 @@ svg.ico-lg { width: 24px; height: 24px; }
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .route-badge {
@@ -221,6 +223,7 @@ svg.ico-lg { width: 24px; height: 24px; }
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .fee-badge {
@@ -234,6 +237,15 @@ svg.ico-lg { width: 24px; height: 24px; }
   padding: 5px 9px;
   border-radius: 999px;
   white-space: nowrap;
+}
+
+@media (max-width: 440px) {
+  .route-badge,
+  .fee-badge {
+    font-size: 10.5px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
 }
 
 .search-toggle-btn {
@@ -276,12 +288,22 @@ svg.ico-lg { width: 24px; height: 24px; }
 
 .search-bar {
   display: flex;
+  align-items: center;
   gap: 8px;
+  width: 100%;
+}
+
+.search-bar .btn {
+  flex-shrink: 0;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 14px;
 }
 
 .search-wrap {
   position: relative;
   flex: 1;
+  min-width: 0;
 }
 
 .search-wrap svg.ico {
