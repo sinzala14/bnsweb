@@ -10,6 +10,7 @@
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/response.php';
 require_once __DIR__ . '/../../includes/auth.php';
+require_once __DIR__ . '/../../includes/agent_dispatch.php';
 
 $claims = require_auth();
 $in = body_input();
@@ -20,5 +21,7 @@ $pdo = get_db();
 $pdo->prepare("UPDATE payments SET status = 'held_escrow', updated_at = now() WHERE order_id = ?")->execute([$orderId]);
 $pdo->prepare("UPDATE orders SET status = 'confirmed', updated_at = now() WHERE id = ? AND status = 'placed'")->execute([$orderId]);
 $pdo->prepare("INSERT INTO order_status_history (order_id, status, note) VALUES (?, 'confirmed', 'Payment confirmed (demo simulation)')")->execute([$orderId]);
+
+assign_stop_agent_to_orders($pdo, [(string) $orderId], true);
 
 json_success([], 'Payment simulated — order confirmed');

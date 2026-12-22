@@ -3,6 +3,14 @@
 if (!headers_sent()) {
     header('Content-Type: text/html; charset=UTF-8');
 }
+$pendingAgentLeavesCount = 0;
+if (isset($pdo) && $pdo instanceof PDO && !admin_is_agent()) {
+    try {
+        $pendingAgentLeavesCount = (int) $pdo->query("SELECT COUNT(*) FROM agent_leave_requests WHERE status = 'pending'")->fetchColumn();
+    } catch (Throwable $e) {
+        $pendingAgentLeavesCount = 0;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -34,7 +42,12 @@ if (!headers_sent()) {
         <a href="pending_restaurants.php" class="<?= ($active ?? '') === 'pending' ? 'active' : '' ?>">Pending Restaurants</a>
         <a href="menu_items.php" class="<?= ($active ?? '') === 'menu_items' ? 'active' : '' ?>">Menu Items</a>
         <a href="pending_menu.php" class="<?= ($active ?? '') === 'pending_menu' ? 'active' : '' ?>">Pending Menu</a>
-        <a href="agent_duty.php" class="<?= ($active ?? '') === 'agent_duty' ? 'active' : '' ?>">Agent on Duty</a>
+        <a href="agent_duty.php" class="<?= ($active ?? '') === 'agent_duty' ? 'active' : '' ?>" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Agents on Duty</span>
+          <?php if ($pendingAgentLeavesCount > 0): ?>
+            <span style="background:#F97316;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;"><?= $pendingAgentLeavesCount ?></span>
+          <?php endif; ?>
+        </a>
         <a href="routes.php" class="<?= ($active ?? '') === 'routes' ? 'active' : '' ?>">Routes &amp; Stops</a>
         <a href="users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>">Users</a>
         <a href="reports.php" class="<?= ($active ?? '') === 'reports' ? 'active' : '' ?>">Reports</a>

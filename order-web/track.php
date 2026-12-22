@@ -3,8 +3,10 @@
  * busNstay Ordering Web — Mobile-First Live Order Tracker & Cross-Device My Orders.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/../backend/includes/agent_dispatch.php';
 
 $pdo = order_db();
+ensure_agent_dispatch_schema($pdo);
 $user = customer_user();
 $query = trim($_GET['order_id'] ?? $_GET['ref'] ?? '');
 $cleanQuery = ltrim($query, '#');
@@ -13,34 +15,23 @@ $items = [];
 $notFound = false;
 
 if ($cleanQuery !== '') {
+    $trackSelect =
+        "SELECT o.id, o.status, o.delivery_status, o.delivery_failure_reason,
+                o.bus_name, o.estimated_arrival, o.total_amount,
+                o.approved_at, o.created_at,
+                r.name AS restaurant_name, s.name AS stop_name,
+                p.status AS payment_status,
+                ag.full_name AS agent_name, ag.phone AS agent_phone, ag.agent_number
+         FROM orders o
+         JOIN restaurants r ON r.id = o.restaurant_id
+         JOIN stops s ON s.id = o.stop_id
+         LEFT JOIN payments p ON p.order_id = o.id
+         LEFT JOIN users ag ON ag.id = o.assigned_agent_id ";
     if (preg_match('/^[0-9a-f-]{36}$/i', $cleanQuery)) {
-        $stmt = $pdo->prepare(
-            "SELECT o.id, o.status, o.bus_name, o.estimated_arrival, o.total_amount,
-                    o.approved_at, o.created_at,
-                    r.name AS restaurant_name, s.name AS stop_name,
-                    p.status AS payment_status
-             FROM orders o
-             JOIN restaurants r ON r.id = o.restaurant_id
-             JOIN stops s ON s.id = o.stop_id
-             LEFT JOIN payments p ON p.order_id = o.id
-             WHERE o.id = ?
-             LIMIT 1"
-        );
+        $stmt = $pdo->prepare($trackSelect . 'WHERE o.id = ? LIMIT 1');
         $stmt->execute([$cleanQuery]);
     } else {
-        $stmt = $pdo->prepare(
-            "SELECT o.id, o.status, o.bus_name, o.estimated_arrival, o.total_amount,
-                    o.approved_at, o.created_at,
-                    r.name AS restaurant_name, s.name AS stop_name,
-                    p.status AS payment_status
-             FROM orders o
-             JOIN restaurants r ON r.id = o.restaurant_id
-             JOIN stops s ON s.id = o.stop_id
-             LEFT JOIN payments p ON p.order_id = o.id
-             WHERE UPPER(LEFT(o.id::text, 8)) = UPPER(?)
-             ORDER BY o.created_at DESC
-             LIMIT 1"
-        );
+        $stmt = $pdo->prepare($trackSelect . 'WHERE UPPER(LEFT(o.id::text, 8)) = UPPER(?) ORDER BY o.created_at DESC LIMIT 1');
         $stmt->execute([$cleanQuery]);
     }
 
@@ -172,6 +163,30 @@ $orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
           </div>
         <?php endif; ?>
 
+        <?php if (!empty($order['agent_name'])): ?>
+          <div class="info-box" style="margin:12px 0;justify-content:space-between;">
+            <span>
+              <strong>Stop Agent #<?= (int) ($order['agent_number'] ?? 1) ?>: <?= h($order['agent_name']) ?></strong>
+              <?php if (($order['delivery_status'] ?? 'pending') === 'out_for_delivery'): ?>
+                <br><span class="subtle" style="color:var(--green);font-weight:600;">Out for delivery to your bus at <?= h($order['stop_name']) ?></span>
+              <?php elseif (($order['delivery_status'] ?? 'pending') === 'delivered'): ?>
+                <br><span class="subtle" style="color:var(--green);font-weight:600;">Delivered at <?= h($order['stop_name']) ?></span>
+              <?php else: ?>
+                <br><span class="subtle">Assigned to deliver at <?= h($order['stop_name']) ?></span>
+              <?php endif; ?>
+            </span>
+            <?php if (!empty($order['agent_phone'])): ?>
+              <a href="tel:<?= h($order['agent_phone']) ?>" class="btn btn-outline btn-sm"><?= h($order['agent_phone']) ?></a>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
+
+        <?php if (($order['delivery_status'] ?? '') === 'failed'): ?>
+          <div class="error-box" style="margin-bottom:12px;">
+            <strong>Delivery Failed:</strong> <?= h($order['delivery_failure_reason'] ?: 'Contact BusNstay support.') ?>
+          </div>
+        <?php endif; ?>
+
         <?php if ($order['status'] === 'placed'): ?>
           <a href="order_confirmation.php?order_id=<?= h($order['id']) ?>" class="btn btn-whatsapp" style="width:100%;margin-bottom:12px;">
             <svg class="ico" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20l1.2-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
@@ -193,13 +208,14 @@ $orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
 
       <script>
         const currentStatus = <?= json_encode($order['status']) ?>;
+        const currentDeliveryStatus = <?= json_encode($order['delivery_status'] ?? 'pending') ?>;
         const orderId = <?= json_encode($order['id']) ?>;
-        if (!['picked_up', 'cancelled', 'refunded'].includes(currentStatus)) {
+        if (!['picked_up', 'cancelled', 'refunded'].includes(currentStatus) && !['delivered', 'failed'].includes(currentDeliveryStatus)) {
           setInterval(async () => {
             try {
               const res = await fetch('api/order_status.php?order_id=' + encodeURIComponent(orderId));
               const data = await res.json();
-              if (data.success && data.order && data.order.status !== currentStatus) {
+              if (data.success && data.order && (data.order.status !== currentStatus || (data.order.delivery_status || 'pending') !== currentDeliveryStatus)) {
                 window.location.reload();
               }
             } catch (e) {}

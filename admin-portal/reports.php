@@ -33,7 +33,7 @@ include __DIR__ . '/includes/layout_top.php';
 <div class="card">
   <div class="page-header" style="margin-bottom:6px;">
     <h2 style="margin:0;font-size:15px;"><?= htmlspecialchars($r['subject']) ?></h2>
-    <span class="badge badge-<?= $r['role'] === 'vendor' ? 'ready' : 'confirmed' ?>"><?= ucfirst($r['role']) ?></span>
+    <span class="badge badge-<?= $r['role'] === 'agent' ? 'preparing' : ($r['role'] === 'vendor' ? 'ready' : 'confirmed') ?>"><?= ucfirst($r['role']) ?></span>
   </div>
   <p class="subtle" style="margin:0 0 10px;"><?= htmlspecialchars($r['full_name']) ?> (<?= htmlspecialchars($r['email']) ?>) &bull; <?= date('d M Y, H:i', strtotime($r['created_at'])) ?></p>
   <p style="margin:0 0 14px;"><?= nl2br(htmlspecialchars($r['message'])) ?></p>

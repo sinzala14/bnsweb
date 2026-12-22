@@ -10,6 +10,7 @@
  */
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/response.php';
+require_once __DIR__ . '/../../includes/agent_dispatch.php';
 require_once __DIR__ . '/../../modules/payment/PaymentGateway.php';
 
 // TODO: verify the provider's webhook signature header before trusting this payload.
@@ -65,7 +66,7 @@ if ($isSuccessful) {
     $pdo->prepare("INSERT INTO order_status_history (order_id, status, note) VALUES (?, 'confirmed', 'Payment confirmed')")
         ->execute([$orderId]);
 
-    // FIREBASE PLACEHOLDER: notify vendor a paid order is ready to be prepared.
+    assign_stop_agent_to_orders($pdo, [(string) $orderId], true);
 } else {
     $pdo->prepare("UPDATE payments SET status = 'failed', payload_raw = ?, updated_at = now() WHERE provider_reference = ?")
         ->execute([json_encode($in), $txRef]);

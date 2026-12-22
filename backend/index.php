@@ -76,6 +76,14 @@ $routes = [
     'GET /vendor/menu-items'           => 'api/vendor/menu_items.php',
     'POST /vendor/menu-items'          => 'api/vendor/menu_items.php',
 
+    'POST /agent/login-key'            => 'api/agent/login_key.php',
+    'POST /agent/device-token'         => 'api/agent/device_token.php',
+    'GET /agent/profile'               => 'api/agent/profile.php',
+    'POST /agent/leave-request'        => 'api/agent/leave_request.php',
+    'GET /agent/orders'                => 'api/agent/orders.php',
+    'PATCH /agent/meal-tracking'       => 'api/agent/update_meal_tracking.php',
+    'POST /agent/complete-delivery'    => 'api/agent/complete_delivery.php',
+
     'POST /reports'                    => 'api/reports/create.php',
 
     'POST /payments/webhook'           => 'api/orders/payment_webhook.php',

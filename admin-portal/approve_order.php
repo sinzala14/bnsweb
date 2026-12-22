@@ -13,6 +13,7 @@ require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/../backend/includes/mailer.php';
 require_once __DIR__ . '/../backend/includes/integrations.php';
+require_once __DIR__ . '/../backend/includes/agent_dispatch.php';
 
 $pdo = admin_db();
 $isLoggedIn   = !empty($_SESSION['admin_id']);
@@ -167,6 +168,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $pdo->commit();
 
+                    // Auto-assign to the next on-duty stop agent (lowest agent_number round-robin) & send push
+                    $assignedAgent = assign_stop_agent_to_orders($pdo, $groupIds, true);
+
                     // Push notification to each restaurant via FCM HTTP v1
                     $pushStmt = $pdo->prepare(
                         "SELECT r.firebase_device_token AS rest_token, u.firebase_device_token AS owner_token,
@@ -192,7 +196,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         }
                     }
 
-                    $flashSuccess = 'Order ' . $refList . ' APPROVED by ' . $employee['full_name'] . ' and sent straight to the restaurant' . (count($groupIds) > 1 ? 's' : '') . '!';
+                    $agentSuffix = $assignedAgent
+                        ? ' Assigned to Stop Agent #' . ($assignedAgent['agent_number'] ?? '?') . ' (' . $assignedAgent['full_name'] . ').'
+                        : ' (No on-duty stop agent currently linked to this stop.)';
+                    $flashSuccess = 'Order ' . $refList . ' APPROVED by ' . $employee['full_name'] . ' and sent straight to the restaurant' . (count($groupIds) > 1 ? 's' : '') . '!' . $agentSuffix;
                 } else {
                     foreach ($groupIds as $gid) {
                         $pdo->prepare(

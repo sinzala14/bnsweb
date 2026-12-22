@@ -22,6 +22,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/response.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/integrations.php';
+require_once __DIR__ . '/../../includes/agent_dispatch.php';
 require_once __DIR__ . '/../../modules/eta/EtaCalculator.php';
 require_once __DIR__ . '/../../modules/pricing/FeeCalculator.php';
 require_once __DIR__ . '/../../modules/payment/PaymentGateway.php';
@@ -155,8 +156,13 @@ try {
         // Migration 016 not yet applied; total_amount already includes all fees.
     }
 
-    // FIREBASE PLACEHOLDER: notify the restaurant's vendor device(s) of a new order.
-    // firebase_send_push($vendorDeviceToken, 'New order', "Order #$orderId just came in");
+    if ($initialStatus === 'held_escrow') {
+        try {
+            assign_stop_agent_to_orders($pdo, [(string) $orderId], true);
+        } catch (Throwable $e) {
+            error_log('[AGENT DISPATCH CREATE] ' . $e->getMessage());
+        }
+    }
 
     json_success([
         'order_id' => $orderId,

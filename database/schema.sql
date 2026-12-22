@@ -25,6 +25,12 @@ CREATE TABLE users (
     email_verified  BOOLEAN NOT NULL DEFAULT false,
     email_verified_at TIMESTAMPTZ,
     employee_pin_hash VARCHAR(255),
+    employee_pin_code VARCHAR(16),
+    agent_stop_id   UUID,
+    agent_number    INTEGER,
+    is_on_duty      BOOLEAN NOT NULL DEFAULT true,
+    cycle_handled_count INTEGER NOT NULL DEFAULT 0,
+    total_assigned_orders INTEGER NOT NULL DEFAULT 0,
     firebase_device_token TEXT,        -- FIREBASE PLACEHOLDER: FCM token for push notifications
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -119,6 +125,13 @@ CREATE TABLE orders (
     approved_by           UUID REFERENCES users(id),
     approved_at           TIMESTAMPTZ,
     payment_reference     VARCHAR(150),
+    assigned_agent_id     UUID REFERENCES users(id) ON DELETE SET NULL,
+    assigned_at           TIMESTAMPTZ,
+    delivery_status       VARCHAR(24) NOT NULL DEFAULT 'pending' CHECK (delivery_status IN ('pending', 'out_for_delivery', 'delivered', 'failed')),
+    delivery_failure_reason TEXT,
+    customer_complaint    TEXT,
+    delivered_at          TIMESTAMPTZ,
+    delivered_by          UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -130,7 +143,10 @@ CREATE TABLE order_items (
     item_name       VARCHAR(150) NOT NULL,
     unit_price      NUMERIC(10,2) NOT NULL,
     quantity        INTEGER NOT NULL DEFAULT 1,
-    line_total      NUMERIC(10,2) NOT NULL
+    line_total      NUMERIC(10,2) NOT NULL,
+    meal_status     VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (meal_status IN ('pending', 'preparing', 'ready', 'delivered', 'unavailable')),
+    is_available_at_delivery BOOLEAN NOT NULL DEFAULT true,
+    customer_complaint TEXT
 );
 
 CREATE TABLE order_status_history (
@@ -217,7 +233,7 @@ CREATE TABLE email_codes (
 );
 CREATE INDEX idx_email_codes_lookup ON email_codes (LOWER(email), purpose, created_at DESC);
 
--- ---------- SYSTEM SETTINGS (Agent on Duty Email) ----------
+-- ---------- SYSTEM SETTINGS (Agent on Duty Email & App URLs) ----------
 CREATE TABLE system_settings (
     key        VARCHAR(80) PRIMARY KEY,
     value      TEXT,
@@ -225,6 +241,21 @@ CREATE TABLE system_settings (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 INSERT INTO system_settings (key, value) VALUES ('agent_on_duty_email', '') ON CONFLICT (key) DO NOTHING;
+INSERT INTO system_settings (key, value) VALUES ('agent_app_download_url', 'https://boigrify.store/downloads/busnstay-agent.apk') ON CONFLICT (key) DO NOTHING;
+
+-- ---------- AGENT OFF-DUTY / SICK LEAVE REQUESTS ----------
+CREATE TABLE agent_leave_requests (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    agent_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    stop_id     UUID REFERENCES stops(id) ON DELETE SET NULL,
+    reason      TEXT NOT NULL,
+    status      approval_status NOT NULL DEFAULT 'pending',
+    admin_note  TEXT,
+    reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_at TIMESTAMPTZ,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE users ADD CONSTRAINT users_agent_stop_fk FOREIGN KEY (agent_stop_id) REFERENCES stops(id) ON DELETE SET NULL;
 
 -- ---------- INDEXES ----------
 CREATE INDEX idx_restaurants_stop ON restaurants(stop_id);
