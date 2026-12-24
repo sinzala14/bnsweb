@@ -58,7 +58,7 @@ $media = $restaurant ? storefront_media($restaurant['logo_url'] ?? null, $restau
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>busNstay | <?= $restaurant ? h($restaurant['name']) : 'Storefront' ?></title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=14">
+  <link rel="stylesheet" href="assets/css/style.css?v=15">
 </head>
 <body>
   <header class="topbar">
