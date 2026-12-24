@@ -34,6 +34,7 @@ if (isset($pdo) && $pdo instanceof PDO && !admin_is_agent()) {
     <nav>
       <?php if (admin_is_agent()): ?>
         <a href="approve_order.php" class="<?= ($active ?? '') === 'approve_order' ? 'active' : '' ?>">Active Approvals</a>
+        <a href="agent_guide.php" class="<?= ($active ?? '') === 'agent_guide' ? 'active' : '' ?>">Agents Guide</a>
       <?php else: ?>
         <a href="dashboard.php" class="<?= ($active ?? '') === 'dashboard' ? 'active' : '' ?>">Overview</a>
         <a href="approve_order.php" class="<?= ($active ?? '') === 'approve_order' ? 'active' : '' ?>">Approve Payments</a>
@@ -48,6 +49,7 @@ if (isset($pdo) && $pdo instanceof PDO && !admin_is_agent()) {
             <span style="background:#F97316;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;"><?= $pendingAgentLeavesCount ?></span>
           <?php endif; ?>
         </a>
+        <a href="agent_guide.php" class="<?= ($active ?? '') === 'agent_guide' ? 'active' : '' ?>">Agents Guide</a>
         <a href="routes.php" class="<?= ($active ?? '') === 'routes' ? 'active' : '' ?>">Routes &amp; Stops</a>
         <a href="users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>">Users</a>
         <a href="reports.php" class="<?= ($active ?? '') === 'reports' ? 'active' : '' ?>">Reports</a>
