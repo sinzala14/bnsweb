@@ -479,20 +479,244 @@ $pageTitle = 'Agents on Duty & Stop Dispatch — BusNstay | Admin';
 $active = 'agent_duty';
 include __DIR__ . '/includes/layout_top.php';
 ?>
-<div class="page-header">
+<style>
+  .ad-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .ad-header h1 { margin: 0 0 4px; font-size: 25px; color: var(--blue-dark); }
+  .ad-header p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  .ad-stop-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .ad-stop-card {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 15px;
+    background: #F8FAFC;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .ad-stop-card.empty {
+    background: #FEF2F2;
+    border-color: #FECACA;
+  }
+
+  .ad-roster-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 520px) {
+    .ad-roster-grid { grid-template-columns: 1fr; }
+  }
+
+  .ad-agent-card {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 2px 10px rgba(11, 37, 69, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .ad-agent-card.off-duty {
+    border-color: #FECACA;
+    background: #FFFDFD;
+  }
+  .ad-agent-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .ad-agent-id {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .ad-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    background: var(--blue-dark);
+    color: var(--orange);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .ad-avatar.admin {
+    background: var(--blue-soft);
+    color: var(--blue);
+  }
+  .ad-name {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    color: var(--blue-dark);
+    line-height: 1.2;
+  }
+  .ad-email {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 2px;
+    word-break: break-word;
+  }
+  .ad-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .ad-circle-box {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .ad-field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: #F8FAFC;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .ad-field-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 4px;
+    display: block;
+  }
+  .ad-inline-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ad-inline-form input,
+  .ad-inline-form select {
+    height: 38px;
+    padding: 0 11px;
+    font-size: 13.5px;
+    border-radius: 10px;
+    border: 1px solid #CBD5E1;
+    background: var(--white);
+    min-width: 0;
+    margin: 0;
+  }
+  .ad-inline-form .grow { flex: 1; }
+  .ad-inline-form .num-input { width: 68px; flex: 0 0 68px; text-align: center; font-weight: 700; }
+
+  .ad-key-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ad-pin-chip {
+    background: var(--blue-dark);
+    color: var(--orange);
+    padding: 7px 14px;
+    border-radius: 10px;
+    font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 15px;
+    letter-spacing: 0.12em;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ad-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: transform 0.12s ease, filter 0.15s ease, background 0.15s ease;
+    font-family: inherit;
+  }
+  .ad-btn:active { transform: scale(0.97); }
+  .ad-btn-primary { background: var(--orange); color: #fff; }
+  .ad-btn-primary:hover { filter: brightness(1.05); }
+  .ad-btn-green { background: #16A34A; color: #fff; }
+  .ad-btn-green:hover { background: #15803D; }
+  .ad-btn-navy { background: var(--blue-dark); color: #fff; }
+  .ad-btn-navy:hover { background: #153E75; }
+  .ad-btn-soft { background: var(--white); color: var(--blue-dark); border-color: #CBD5E1; }
+  .ad-btn-soft:hover { background: var(--blue-soft); border-color: #93C5FD; }
+  .ad-btn-danger-soft { background: #FEF2F2; color: #DC2626; border-color: #FECACA; }
+  .ad-btn-danger-soft:hover { background: #FEE2E2; }
+
+  .ad-card-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ad-btn-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .ad-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+  }
+  .ad-settings-grid .card {
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+</style>
+
+<div class="ad-header">
   <div>
     <h1>Agents on Duty &amp; Stop Dispatch</h1>
-    <p class="subtle" style="margin:4px 0 0;">
-      Link Stop Agents to their station (<strong>#1, #2, #3…</strong>), manage On-Duty status, and share the <strong>Agent App + Personal Key</strong> directly to their <strong>WhatsApp</strong> in one click.
-    </p>
+    <p>Link Stop Agents to their station (<strong>#1, #2, #3&hellip;</strong>), manage On-Duty status, and share the <strong>Agent App + Personal Key</strong> via WhatsApp or Email.</p>
   </div>
+  <a href="agent_guide.php" class="ad-btn ad-btn-soft">Open Agents Guide &rarr;</a>
 </div>
 
 <?php if ($flash): ?>
   <div class="card" style="background:<?= $flashIsError ? '#FEE2E2' : '#DCFCE7' ?>;border-color:<?= $flashIsError ? '#FCA5A5' : '#86EFAC' ?>;color:<?= $flashIsError ? '#991B1B' : '#14532D' ?>;font-weight:600;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
     <span><?= htmlspecialchars($flash) ?></span>
     <?php if ($flashWhatsappUrl !== ''): ?>
-      <a href="<?= htmlspecialchars($flashWhatsappUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm" style="background:#16A34A;color:#fff;">
+      <a href="<?= htmlspecialchars($flashWhatsappUrl) ?>" target="_blank" rel="noopener" class="ad-btn ad-btn-green">
         <?= htmlspecialchars($flashWhatsappLabel ?: 'Send on WhatsApp') ?> &rarr;
       </a>
     <?php endif; ?>
@@ -506,37 +730,39 @@ include __DIR__ . '/includes/layout_top.php';
     </h2>
     <p class="subtle" style="margin-top:0;">Review reasons submitted from the Agent App. Approving immediately sets the agent Off Duty and notifies their device.</p>
     <?php foreach ($pendingLeaves as $pl): ?>
-      <div style="background:#FFFFFF;border:1px solid #FED7AA;border-radius:12px;padding:14px;margin-bottom:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
-          <div>
-            <strong><?= htmlspecialchars($pl['full_name']) ?></strong>
-            <?php if ($pl['agent_number']): ?>
-              <span class="badge badge-preparing">Agent #<?= (int) $pl['agent_number'] ?></span>
-            <?php endif; ?>
-            <?php if ($pl['stop_name']): ?>
-              <span class="badge badge-confirmed"><?= htmlspecialchars($pl['stop_name']) ?></span>
-            <?php endif; ?>
-            <div class="subtle" style="margin-top:3px;">
+      <div style="background:#FFFFFF;border:1px solid #FED7AA;border-radius:14px;padding:16px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;">
+          <div style="flex:1;min-width:240px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:15px;color:var(--blue-dark);"><?= htmlspecialchars($pl['full_name']) ?></strong>
+              <?php if ($pl['agent_number']): ?>
+                <span class="badge badge-preparing">Agent #<?= (int) $pl['agent_number'] ?></span>
+              <?php endif; ?>
+              <?php if ($pl['stop_name']): ?>
+                <span class="badge badge-confirmed"><?= htmlspecialchars($pl['stop_name']) ?></span>
+              <?php endif; ?>
+            </div>
+            <div class="subtle" style="margin-top:4px;">
               Phone: <?= htmlspecialchars($pl['phone']) ?> &middot; Requested <?= date('H:i, d M Y', strtotime($pl['created_at'])) ?>
               <?php if ((int) $pl['pending_orders_count'] > 0): ?>
                 &middot; <strong style="color:#DC2626;"><?= (int) $pl['pending_orders_count'] ?> active pending order(s)</strong>
               <?php endif; ?>
             </div>
-            <div style="margin-top:8px;padding:8px 12px;background:#FFFBF2;border-left:3px solid #F97316;border-radius:6px;">
+            <div style="margin-top:10px;padding:10px 12px;background:#FFFBF2;border-left:3px solid #F97316;border-radius:8px;font-size:13.5px;">
               <strong>Reason:</strong> <?= nl2br(htmlspecialchars($pl['reason'])) ?>
             </div>
           </div>
-          <form method="post" style="display:flex;flex-direction:column;gap:8px;min-width:260px;">
+          <form method="post" style="display:flex;flex-direction:column;gap:8px;min-width:270px;">
             <input type="hidden" name="action" value="review_leave_request">
             <input type="hidden" name="request_id" value="<?= htmlspecialchars($pl['id']) ?>">
-            <input type="text" name="admin_note" placeholder="Optional note to agent..." style="padding:7px 10px;font-size:13px;">
-            <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;">
+            <input type="text" name="admin_note" placeholder="Optional note to agent..." style="height:38px;padding:0 11px;font-size:13px;border-radius:10px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;">
               <input type="checkbox" name="reassign_orders" value="1" checked style="width:auto;">
-              Reassign pending orders to next agent at stop
+              Reassign pending orders to next agent
             </label>
-            <div style="display:flex;gap:8px;">
-              <button type="submit" name="decision" value="approve" class="btn btn-sm" style="background:#15803D;color:#fff;flex:1;">Approve Off Duty</button>
-              <button type="submit" name="decision" value="reject" class="btn btn-outline btn-sm" style="color:#DC2626;border-color:#FCA5A5;">Decline</button>
+            <div class="ad-btn-group">
+              <button type="submit" name="decision" value="approve" class="ad-btn ad-btn-green" style="flex:1;">Approve Off Duty</button>
+              <button type="submit" name="decision" value="reject" class="ad-btn ad-btn-danger-soft">Decline</button>
             </div>
           </form>
         </div>
@@ -546,25 +772,27 @@ include __DIR__ . '/includes/layout_top.php';
 <?php endif; ?>
 
 <div class="card">
-  <h2 style="margin-top:0;font-size:16px;">Stop Round-Robin Circle Overview</h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+  <h2 style="margin-top:0;font-size:16px;color:var(--blue-dark);">Stop Round-Robin Circle Overview</h2>
+  <div class="ad-stop-grid">
     <?php foreach ($stopSummaries as $sid => $sum): ?>
-      <div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:<?= $sum['on_duty'] > 0 ? '#F8FAFC' : '#FEF2F2' ?>;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong><?= htmlspecialchars($sum['name']) ?></strong>
-          <span class="badge badge-<?= $sum['on_duty'] > 0 ? 'picked_up' : 'cancelled' ?>">
-            <?= (int) $sum['on_duty'] ?> On Duty
-          </span>
-        </div>
-        <div class="subtle" style="font-size:12px;margin-top:6px;">
-          Next Order Goes To:<br>
-          <strong style="color:#0B2545;"><?= htmlspecialchars($sum['next_agent'] ?? 'No agent on duty') ?></strong>
+      <div class="ad-stop-card <?= $sum['on_duty'] > 0 ? '' : 'empty' ?>">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:15px;color:var(--blue-dark);"><?= htmlspecialchars($sum['name']) ?></strong>
+            <span class="badge badge-<?= $sum['on_duty'] > 0 ? 'picked_up' : 'cancelled' ?>">
+              <?= (int) $sum['on_duty'] ?> On Duty
+            </span>
+          </div>
+          <div class="subtle" style="font-size:12.5px;margin-top:8px;">
+            Next Order Goes To:<br>
+            <strong style="color:var(--blue-dark);font-size:13.5px;"><?= htmlspecialchars($sum['next_agent'] ?? 'No agent on duty') ?></strong>
+          </div>
         </div>
         <?php if ($sum['on_duty'] > 0): ?>
-          <form method="post" style="margin-top:8px;">
+          <form method="post">
             <input type="hidden" name="action" value="reset_stop_circle">
             <input type="hidden" name="stop_id" value="<?= htmlspecialchars($sid) ?>">
-            <button type="submit" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11px;">Restart Circle</button>
+            <button type="submit" class="ad-btn ad-btn-soft" style="width:100%;height:34px;font-size:12px;">Restart Circle</button>
           </form>
         <?php endif; ?>
       </div>
@@ -573,10 +801,10 @@ include __DIR__ . '/includes/layout_top.php';
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0;font-size:16px;">Add Stop Delivery Agent (Linked to Stop + Personal Key)</h2>
+  <h2 style="margin-top:0;font-size:16px;color:var(--blue-dark);">Add Stop Delivery Agent</h2>
   <form method="post">
     <input type="hidden" name="action" value="create_agent">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">
       <div class="form-row"><label>Full Name *</label><input type="text" name="full_name" required placeholder="e.g. Kelvin Phiri"></div>
       <div class="form-row">
         <label>Assigned Stop *</label>
@@ -593,211 +821,223 @@ include __DIR__ . '/includes/layout_top.php';
       <div class="form-row"><label>Email *</label><input type="email" name="email" required placeholder="agent1@boigrify.store"></div>
       <div class="form-row"><label>Web Portal Password (optional)</label><input type="text" name="password" placeholder="Auto if left blank"></div>
     </div>
-    <div style="display:flex;gap:20px;flex-wrap:wrap;margin:8px 0 14px;">
-      <label style="display:inline-flex;align-items:center;gap:8px;font-weight:500;">
+    <div style="display:flex;gap:20px;flex-wrap:wrap;margin:10px 0 16px;">
+      <label style="display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:13.5px;">
         <input type="checkbox" name="start_on_duty" value="1" checked style="width:auto;">
         Start On Duty at Stop immediately
       </label>
-      <label style="display:inline-flex;align-items:center;gap:8px;font-weight:500;">
+      <label style="display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:13.5px;">
         <input type="checkbox" name="set_on_duty_email" value="1" style="width:auto;">
         Also set as Web Payment Approval Email
       </label>
     </div>
-    <button type="submit" class="btn">Create Stop Agent &amp; Prepare WhatsApp Invite</button>
+    <button type="submit" class="ad-btn ad-btn-primary" style="height:42px;padding:0 20px;font-size:14px;">Create Stop Agent &amp; Prepare WhatsApp Invite</button>
   </form>
 </div>
 
-<div class="card">
-  <h2 style="margin-top:0;font-size:16px;">Stop Agents &amp; Duty Roster (<?= count($agents) ?>)</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Agent &amp; WhatsApp</th>
-        <th>Stop &amp; Agent #</th>
-        <th>Circle / Orders</th>
-        <th>Personal Key</th>
-        <th>Share App &amp; Key</th>
-        <th>On-Duty Control</th>
-      </tr>
-    </thead>
-    <tbody>
-      <?php foreach ($agents as $ag): ?>
-        <?php
-          $pinCode = trim((string) ($ag['employee_pin_code'] ?? ''));
-          $stopLabel = !empty($ag['stop_name'])
-              ? $ag['stop_name'] . ($ag['agent_number'] !== null ? ' (Agent #' . (int) $ag['agent_number'] . ')' : '')
-              : '';
-          $waHref = '';
-          if ($pinCode !== '') {
-              $shareMsg = build_agent_share_message(
-                  (string) $ag['full_name'],
-                  $ag['stop_name'] ?? null,
-                  $ag['agent_number'] !== null ? (int) $ag['agent_number'] : null,
-                  $pinCode,
-                  $agentApkUrl
-              );
-              $waHref = build_agent_whatsapp_url((string) ($ag['phone'] ?? ''), $shareMsg);
-          }
-        ?>
-        <tr>
-          <td>
-            <strong><?= htmlspecialchars($ag['full_name']) ?></strong>
-            <span class="badge badge-<?= $ag['role'] === 'admin' ? 'confirmed' : 'preparing' ?>" style="margin-left:4px;"><?= ucfirst($ag['role']) ?></span>
-            <?php if ($ag['has_push']): ?>
-              <span class="badge badge-picked_up" title="Agent App FCM Push Active">Push Active</span>
-            <?php endif; ?>
-            <form method="post" style="display:flex;gap:5px;align-items:center;margin-top:5px;">
-              <input type="hidden" name="action" value="update_agent_phone">
-              <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
-              <input type="text" name="phone" value="<?= htmlspecialchars($ag['phone']) ?>" placeholder="WhatsApp #" style="width:128px;padding:4px 7px;font-size:12px;">
-              <button type="submit" class="btn btn-outline btn-sm" style="padding:3px 7px;font-size:11px;" title="Save WhatsApp number">Save #</button>
-            </form>
+<div style="display:flex;align-items:center;justify-content:space-between;margin:20px 0 12px;">
+  <h2 style="margin:0;font-size:18px;color:var(--blue-dark);">Stop Agents &amp; Duty Roster (<?= count($agents) ?>)</h2>
+</div>
+
+<div class="ad-roster-grid" style="margin-bottom:20px;">
+  <?php foreach ($agents as $ag): ?>
+    <?php
+      $pinCode = trim((string) ($ag['employee_pin_code'] ?? ''));
+      $stopLabel = !empty($ag['stop_name'])
+          ? $ag['stop_name'] . ($ag['agent_number'] !== null ? ' (Agent #' . (int) $ag['agent_number'] . ')' : '')
+          : '';
+      $waHref = '';
+      if ($pinCode !== '') {
+          $shareMsg = build_agent_share_message(
+              (string) $ag['full_name'],
+              $ag['stop_name'] ?? null,
+              $ag['agent_number'] !== null ? (int) $ag['agent_number'] : null,
+              $pinCode,
+              $agentApkUrl
+          );
+          $waHref = build_agent_whatsapp_url((string) ($ag['phone'] ?? ''), $shareMsg);
+      }
+      $isAgent = ($ag['role'] === 'agent');
+      $isActiveDuty = ($ag['is_on_duty'] && !$ag['is_frozen']);
+    ?>
+    <article class="ad-agent-card <?= ($isAgent && !$isActiveDuty) ? 'off-duty' : '' ?>">
+      <div class="ad-agent-top">
+        <div class="ad-agent-id">
+          <div class="ad-avatar <?= $isAgent ? '' : 'admin' ?>">
+            <?= $isAgent ? ($ag['agent_number'] !== null ? '#' . (int) $ag['agent_number'] : 'AG') : 'AD' ?>
+          </div>
+          <div style="min-width:0;">
+            <div class="ad-name"><?= htmlspecialchars($ag['full_name']) ?></div>
             <?php if (!empty($ag['email'])): ?>
-              <span class="subtle" style="font-size:11.5px;"><?= htmlspecialchars($ag['email']) ?></span>
+              <div class="ad-email"><?= htmlspecialchars($ag['email']) ?></div>
             <?php endif; ?>
-          </td>
-          <td>
-            <?php if ($ag['role'] === 'agent'): ?>
-              <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                <input type="hidden" name="action" value="update_stop_assignment">
-                <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
-                <select name="agent_stop_id" style="width:120px;padding:5px 8px;font-size:12px;">
-                  <option value="">Unlinked</option>
-                  <?php foreach ($allStops as $st): ?>
-                    <option value="<?= htmlspecialchars($st['id']) ?>" <?= ($ag['agent_stop_id'] ?? '') === $st['id'] ? 'selected' : '' ?>>
-                      <?= htmlspecialchars($st['name']) ?>
-                    </option>
-                  <?php endforeach; ?>
-                </select>
-                <input type="number" name="agent_number" min="1" value="<?= $ag['agent_number'] !== null ? (int) $ag['agent_number'] : '' ?>" placeholder="#" title="Agent Number at Stop" style="width:58px;padding:5px 7px;font-size:12px;">
-                <button type="submit" class="btn btn-outline btn-sm">Save</button>
-              </form>
-            <?php else: ?>
-              <span class="subtle">Admin (Global)</span>
-            <?php endif; ?>
-          </td>
-          <td>
-            <?php if ($ag['role'] === 'agent' && $ag['agent_stop_id']): ?>
-              <span class="badge badge-<?= (int) $ag['cycle_handled_count'] === 0 ? 'ready' : 'confirmed' ?>">
-                <?= (int) $ag['cycle_handled_count'] === 0 ? '0/1 · Ready' : '1/1 · Handled' ?>
-              </span>
-              <div class="subtle" style="font-size:12px;margin-top:3px;">Total: <?= (int) $ag['total_assigned_orders'] ?></div>
-            <?php else: ?>
-              <span class="subtle">—</span>
-            <?php endif; ?>
-          </td>
-          <td>
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
-              <?php if ($pinCode !== ''): ?>
-                <span style="background:#0B2545;color:#F97316;padding:4px 9px;border-radius:6px;font-weight:700;font-family:monospace;letter-spacing:0.08em;">
-                  <?= htmlspecialchars($pinCode) ?>
+            <div class="ad-badges">
+              <span class="badge badge-<?= $isAgent ? 'preparing' : 'confirmed' ?>"><?= ucfirst($ag['role']) ?></span>
+              <?php if ($isAgent): ?>
+                <span class="badge badge-<?= $isActiveDuty ? 'picked_up' : 'cancelled' ?>">
+                  <?= $ag['is_frozen'] ? 'Frozen' : ($ag['is_on_duty'] ? 'On Duty' : 'Off Duty') ?>
                 </span>
-              <?php elseif ($ag['has_pin']): ?>
-                <span class="badge badge-confirmed" title="Set or regenerate key below to view & share on WhatsApp">Key Hidden (Reset to Share)</span>
               <?php else: ?>
-                <span class="badge badge-cancelled">No Key</span>
+                <span class="badge badge-confirmed">Always Active</span>
+              <?php endif; ?>
+              <?php if ($ag['has_push']): ?>
+                <span class="badge badge-picked_up" title="Agent App FCM Push Active">Push Active</span>
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
+
+        <div class="ad-circle-box">
+          <?php if ($isAgent && $ag['agent_stop_id']): ?>
+            <span class="badge badge-<?= (int) $ag['cycle_handled_count'] === 0 ? 'ready' : 'confirmed' ?>">
+              <?= (int) $ag['cycle_handled_count'] === 0 ? '0/1 · Ready' : '1/1 · Handled' ?>
+            </span>
+            <div class="subtle" style="font-size:12px;margin-top:4px;">Total: <strong><?= (int) $ag['total_assigned_orders'] ?></strong></div>
+          <?php elseif (!$isAgent): ?>
+            <span class="subtle" style="font-size:12px;">Global Admin</span>
+          <?php endif; ?>
+        </div>
+      </div>
+
+      <div class="ad-field-group">
+        <div>
+          <span class="ad-field-label">WhatsApp / Phone</span>
+          <form method="post" class="ad-inline-form">
+            <input type="hidden" name="action" value="update_agent_phone">
+            <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
+            <input type="text" name="phone" class="grow" value="<?= htmlspecialchars($ag['phone']) ?>" placeholder="0977000111">
+            <button type="submit" class="ad-btn ad-btn-soft">Save Phone</button>
+          </form>
+        </div>
+
+        <?php if ($isAgent): ?>
+          <div>
+            <span class="ad-field-label">Assigned Bus Stop &amp; Agent #</span>
+            <form method="post" class="ad-inline-form">
+              <input type="hidden" name="action" value="update_stop_assignment">
+              <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
+              <select name="agent_stop_id" class="grow">
+                <option value="">Unlinked</option>
+                <?php foreach ($allStops as $st): ?>
+                  <option value="<?= htmlspecialchars($st['id']) ?>" <?= ($ag['agent_stop_id'] ?? '') === $st['id'] ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($st['name']) ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+              <input type="number" name="agent_number" class="num-input" min="1" value="<?= $ag['agent_number'] !== null ? (int) $ag['agent_number'] : '' ?>" placeholder="#" title="Agent Number at Stop">
+              <button type="submit" class="ad-btn ad-btn-soft">Save Stop</button>
+            </form>
+          </div>
+        <?php endif; ?>
+
+        <div>
+          <span class="ad-field-label">Personal Key (Agent App &amp; Approvals)</span>
+          <div class="ad-key-row">
+            <div class="ad-btn-group">
+              <?php if ($pinCode !== ''): ?>
+                <span class="ad-pin-chip"><?= htmlspecialchars($pinCode) ?></span>
+              <?php elseif ($ag['has_pin']): ?>
+                <span class="badge badge-confirmed">Key Hidden — Generate New</span>
+              <?php else: ?>
+                <span class="badge badge-cancelled">No Key Set</span>
               <?php endif; ?>
               <form method="post" style="display:inline;">
                 <input type="hidden" name="action" value="regen_employee_pin">
                 <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
-                <button type="submit" class="btn btn-outline btn-sm" title="Generate new unique 6-digit Personal Key">&#8635;</button>
+                <button type="submit" class="ad-btn ad-btn-soft" title="Generate new unique 6-digit Personal Key">&#8635; New Key</button>
               </form>
             </div>
-            <form method="post" style="display:flex;gap:5px;align-items:center;">
+            <form method="post" class="ad-inline-form" style="flex:1;min-width:170px;">
               <input type="hidden" name="action" value="set_employee_pin">
               <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
-              <input type="text" name="employee_pin" pattern="[0-9]{4,8}" inputmode="numeric" placeholder="4–8 digit key" required style="width:108px;padding:5px 7px;font-size:12px;">
-              <button type="submit" class="btn btn-outline btn-sm">Set</button>
+              <input type="text" name="employee_pin" class="grow" pattern="[0-9]{4,8}" inputmode="numeric" placeholder="Custom 4–8 digits" required>
+              <button type="submit" class="ad-btn ad-btn-navy">Set Key</button>
             </form>
-          </td>
-          <td>
-            <?php if ($pinCode !== ''): ?>
-              <div class="actions-wrap">
-                <a href="<?= htmlspecialchars($waHref) ?>" target="_blank" rel="noopener" class="btn btn-sm" style="background:#16A34A;color:#fff;">
-                  WhatsApp
-                </a>
-                <?php if (!empty($ag['email'])): ?>
-                  <form method="post" style="display:inline;">
-                    <input type="hidden" name="action" value="send_agent_invite_email">
-                    <input type="hidden" name="to_email" value="<?= htmlspecialchars($ag['email']) ?>">
-                    <input type="hidden" name="agent_name" value="<?= htmlspecialchars($ag['full_name']) ?>">
-                    <input type="hidden" name="pin_code" value="<?= htmlspecialchars($pinCode) ?>">
-                    <input type="hidden" name="stop_label" value="<?= htmlspecialchars($stopLabel) ?>">
-                    <button type="submit" class="btn btn-outline btn-sm">Email</button>
-                  </form>
-                <?php endif; ?>
-              </div>
-            <?php else: ?>
-              <span class="subtle" style="font-size:12px;">Click &#8635; or Set Key to enable WhatsApp share</span>
-            <?php endif; ?>
-          </td>
-          <td>
-            <div class="actions-wrap">
-              <?php if ($ag['role'] === 'agent'): ?>
-                <?php if ($ag['is_on_duty'] && !$ag['is_frozen']): ?>
-                  <span class="badge badge-picked_up">On Duty</span>
-                  <form method="post" style="display:inline;">
-                    <input type="hidden" name="action" value="set_agent_duty_state">
-                    <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
-                    <input type="hidden" name="is_on_duty" value="0">
-                    <button type="submit" class="btn btn-outline btn-sm" style="color:#DC2626;border-color:#FCA5A5;">Set Off Duty</button>
-                  </form>
-                <?php else: ?>
-                  <span class="badge badge-cancelled"><?= $ag['is_frozen'] ? 'Frozen' : 'Off Duty' ?></span>
-                  <?php if (!$ag['is_frozen']): ?>
-                    <form method="post" style="display:inline;">
-                      <input type="hidden" name="action" value="set_agent_duty_state">
-                      <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
-                      <input type="hidden" name="is_on_duty" value="1">
-                      <button type="submit" class="btn btn-sm" style="background:#15803D;color:#fff;">Put On Duty</button>
-                    </form>
-                  <?php endif; ?>
-                <?php endif; ?>
+          </div>
+        </div>
+      </div>
 
-                <form method="post" style="display:inline;">
-                  <input type="hidden" name="action" value="toggle_agent_freeze">
-                  <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
-                  <button type="submit" class="btn btn-outline btn-sm"><?= $ag['is_frozen'] ? 'Unfreeze' : 'Freeze' ?></button>
-                </form>
-              <?php else: ?>
-                <span class="badge badge-confirmed">Always Active</span>
-              <?php endif; ?>
-            </div>
-          </td>
-        </tr>
-      <?php endforeach; ?>
-    </tbody>
-  </table>
+      <div class="ad-card-footer">
+        <div class="ad-btn-group">
+          <?php if ($pinCode !== ''): ?>
+            <a href="<?= htmlspecialchars($waHref) ?>" target="_blank" rel="noopener" class="ad-btn ad-btn-green">
+              Share WhatsApp
+            </a>
+            <?php if (!empty($ag['email'])): ?>
+              <form method="post" style="display:inline;">
+                <input type="hidden" name="action" value="send_agent_invite_email">
+                <input type="hidden" name="to_email" value="<?= htmlspecialchars($ag['email']) ?>">
+                <input type="hidden" name="agent_name" value="<?= htmlspecialchars($ag['full_name']) ?>">
+                <input type="hidden" name="pin_code" value="<?= htmlspecialchars($pinCode) ?>">
+                <input type="hidden" name="stop_label" value="<?= htmlspecialchars($stopLabel) ?>">
+                <button type="submit" class="ad-btn ad-btn-soft">Email Invite</button>
+              </form>
+            <?php endif; ?>
+          <?php else: ?>
+            <span class="subtle" style="font-size:12px;">Generate or Set Key to share</span>
+          <?php endif; ?>
+        </div>
+
+        <?php if ($isAgent): ?>
+          <div class="ad-btn-group">
+            <?php if ($isActiveDuty): ?>
+              <form method="post" style="display:inline;">
+                <input type="hidden" name="action" value="set_agent_duty_state">
+                <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
+                <input type="hidden" name="is_on_duty" value="0">
+                <button type="submit" class="ad-btn ad-btn-danger-soft">Set Off Duty</button>
+              </form>
+            <?php elseif (!$ag['is_frozen']): ?>
+              <form method="post" style="display:inline;">
+                <input type="hidden" name="action" value="set_agent_duty_state">
+                <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
+                <input type="hidden" name="is_on_duty" value="1">
+                <button type="submit" class="ad-btn ad-btn-green">Put On Duty</button>
+              </form>
+            <?php endif; ?>
+
+            <form method="post" style="display:inline;">
+              <input type="hidden" name="action" value="toggle_agent_freeze">
+              <input type="hidden" name="user_id" value="<?= htmlspecialchars($ag['id']) ?>">
+              <button type="submit" class="ad-btn ad-btn-soft"><?= $ag['is_frozen'] ? 'Unfreeze' : 'Freeze' ?></button>
+            </form>
+          </div>
+        <?php endif; ?>
+      </div>
+    </article>
+  <?php endforeach; ?>
 </div>
 
 <?php if ($recentLeaves): ?>
   <div class="card">
-    <h2 style="margin-top:0;font-size:16px;">Recent Off-Duty Request History</h2>
-    <table>
-      <thead><tr><th>Agent</th><th>Stop</th><th>Reason</th><th>Decision</th><th>Reviewed</th></tr></thead>
-      <tbody>
-        <?php foreach ($recentLeaves as $rl): ?>
-          <tr>
-            <td><strong><?= htmlspecialchars($rl['full_name']) ?></strong><?= $rl['agent_number'] ? ' (#' . (int) $rl['agent_number'] . ')' : '' ?></td>
-            <td><?= htmlspecialchars($rl['stop_name'] ?? '—') ?></td>
-            <td>
-              <?= htmlspecialchars($rl['reason']) ?>
-              <?php if (!empty($rl['admin_note'])): ?>
-                <br><span class="subtle">Admin note: <?= htmlspecialchars($rl['admin_note']) ?></span>
-              <?php endif; ?>
-            </td>
-            <td><span class="badge badge-<?= $rl['status'] === 'approved' ? 'picked_up' : 'cancelled' ?>"><?= ucfirst($rl['status']) ?></span></td>
-            <td class="subtle"><?= $rl['reviewed_at'] ? date('d M H:i', strtotime($rl['reviewed_at'])) : '—' ?><?= $rl['reviewer_name'] ? ' by ' . htmlspecialchars($rl['reviewer_name']) : '' ?></td>
-          </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
+    <h2 style="margin-top:0;font-size:16px;color:var(--blue-dark);">Recent Off-Duty Request History</h2>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>Agent</th><th>Stop</th><th>Reason</th><th>Decision</th><th>Reviewed</th></tr></thead>
+        <tbody>
+          <?php foreach ($recentLeaves as $rl): ?>
+            <tr>
+              <td><strong><?= htmlspecialchars($rl['full_name']) ?></strong><?= $rl['agent_number'] ? ' (#' . (int) $rl['agent_number'] . ')' : '' ?></td>
+              <td><?= htmlspecialchars($rl['stop_name'] ?? '—') ?></td>
+              <td>
+                <?= htmlspecialchars($rl['reason']) ?>
+                <?php if (!empty($rl['admin_note'])): ?>
+                  <br><span class="subtle">Admin note: <?= htmlspecialchars($rl['admin_note']) ?></span>
+                <?php endif; ?>
+              </td>
+              <td><span class="badge badge-<?= $rl['status'] === 'approved' ? 'picked_up' : 'cancelled' ?>"><?= ucfirst($rl['status']) ?></span></td>
+              <td class="subtle"><?= $rl['reviewed_at'] ? date('d M H:i', strtotime($rl['reviewed_at'])) : '—' ?><?= $rl['reviewer_name'] ? ' by ' . htmlspecialchars($rl['reviewer_name']) : '' ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
   </div>
 <?php endif; ?>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+<div class="ad-settings-grid">
   <div class="card" style="border:2px solid <?= $currentDutyEmail ? '#16A34A' : '#DC2626' ?>;">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
       <div>
         <div class="subtle">Web Payment Approval Email</div>
         <strong style="color:<?= $currentDutyEmail ? '#15803D' : '#DC2626' ?>;">
@@ -808,26 +1048,22 @@ include __DIR__ . '/includes/layout_top.php';
         <?= $currentDutyEmail ? 'Web Checkout Active' : 'Checkout Paused' ?>
       </span>
     </div>
-    <form method="post" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+    <form method="post" class="ad-inline-form">
       <input type="hidden" name="action" value="set_duty_email">
-      <div class="form-row" style="margin:0;flex:1;min-width:200px;">
-        <label for="agent_email">Email Receiving Payment Approval Codes</label>
-        <input type="email" id="agent_email" name="agent_email" value="<?= htmlspecialchars($currentDutyEmail) ?>" placeholder="approvals@boigrify.store">
-      </div>
-      <button type="submit" class="btn btn-sm">Save</button>
+      <input type="email" id="agent_email" name="agent_email" class="grow" value="<?= htmlspecialchars($currentDutyEmail) ?>" placeholder="approvals@boigrify.store">
+      <button type="submit" class="ad-btn ad-btn-primary">Save Email</button>
     </form>
   </div>
 
   <div class="card">
-    <div class="subtle">Agent Mobile App APK</div>
-    <strong style="display:block;margin-bottom:10px;">Download Link Included in WhatsApp Invites</strong>
-    <form method="post" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+    <div style="margin-bottom:12px;">
+      <div class="subtle">Agent Mobile App APK</div>
+      <strong style="display:block;color:var(--blue-dark);">Download Link Included in WhatsApp Invites</strong>
+    </div>
+    <form method="post" class="ad-inline-form">
       <input type="hidden" name="action" value="save_agent_apk_url">
-      <div class="form-row" style="margin:0;flex:1;min-width:200px;">
-        <label for="agent_app_download_url">APK URL</label>
-        <input type="url" id="agent_app_download_url" name="agent_app_download_url" value="<?= htmlspecialchars($agentApkUrl) ?>">
-      </div>
-      <button type="submit" class="btn btn-outline btn-sm">Update Link</button>
+      <input type="url" id="agent_app_download_url" name="agent_app_download_url" class="grow" value="<?= htmlspecialchars($agentApkUrl) ?>">
+      <button type="submit" class="ad-btn ad-btn-navy">Update Link</button>
     </form>
   </div>
 </div>
