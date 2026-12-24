@@ -68,6 +68,87 @@ function menu_image_url(?string $rawUrl): ?string {
 }
 
 /**
+ * Resolves a restaurant's storefront artwork.
+ * Priority:
+ *   1. Restaurant's own uploaded logo_url (external URL, /uploads/storefront/, or /uploads/menu/)
+ *   2. Built-in brand artwork in /store_front (Hungry Lion, Debonairs) matched by restaurant name
+ * Returns ['url' => ?string, 'mode' => 'cover'|'contain', 'bg' => string, 'brand' => string]
+ */
+function storefront_media(?string $logoUrl, string $restaurantName): array {
+    $lower = strtolower($restaurantName);
+
+    if ($logoUrl) {
+        if (preg_match('#^https?://#i', $logoUrl)) {
+            return ['url' => $logoUrl, 'mode' => 'cover', 'bg' => '#0B2545', 'brand' => 'custom'];
+        }
+        $base = basename($logoUrl);
+        if (str_contains($logoUrl, '/uploads/storefront/') && preg_match('/^[a-f0-9]{16,32}\.(jpg|jpeg|png|webp|gif|jfif)$/i', $base)) {
+            return ['url' => 'image.php?type=storefront&file=' . rawurlencode($base), 'mode' => 'cover', 'bg' => '#0B2545', 'brand' => 'custom'];
+        }
+        if (str_contains($logoUrl, '/store_front/') && preg_match('/^[a-zA-Z0-9 _.-]+\.(jpg|jpeg|png|webp|gif|jfif)$/i', $base)) {
+            return ['url' => 'image.php?type=brand&file=' . rawurlencode($base), 'mode' => 'contain', 'bg' => '#0B2545', 'brand' => 'brand'];
+        }
+        if ($base !== '' && preg_match('/^[a-f0-9]{16,32}\.(jpg|jpeg|png|webp|gif|jfif)$/i', $base)) {
+            return ['url' => 'image.php?file=' . rawurlencode($base), 'mode' => 'cover', 'bg' => '#0B2545', 'brand' => 'custom'];
+        }
+    }
+
+    if (str_contains($lower, 'hungry lion') || str_contains($lower, 'hungrylion')) {
+        return [
+            'url'   => 'image.php?type=brand&file=' . rawurlencode('hungry lion.png'),
+            'mode'  => 'contain',
+            'bg'    => '#D61920',
+            'brand' => 'hungry-lion',
+        ];
+    }
+    if (str_contains($lower, 'debonair')) {
+        return [
+            'url'   => 'image.php?type=brand&file=' . rawurlencode('Debonairs.jfif'),
+            'mode'  => 'contain',
+            'bg'    => '#050505',
+            'brand' => 'debonairs',
+        ];
+    }
+
+    return [
+        'url'   => null,
+        'mode'  => 'cover',
+        'bg'    => '#0B2545',
+        'brand' => 'default',
+    ];
+}
+
+function restaurant_initials(string $name): string {
+    $words = preg_split('/\s+/', trim($name)) ?: [];
+    $out = '';
+    foreach ($words as $w) {
+        if ($w !== '') {
+            $out .= strtoupper(substr($w, 0, 1));
+            if (strlen($out) >= 2) break;
+        }
+    }
+    return $out !== '' ? $out : 'BN';
+}
+
+function active_orders_count(PDO $pdo, ?array $user): int {
+    if (!$user || empty($user['id'])) {
+        return 0;
+    }
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT COUNT(*) FROM orders
+             WHERE traveler_id = ?
+               AND status NOT IN ('picked_up', 'cancelled', 'refunded')
+               AND COALESCE(delivery_status, 'pending') NOT IN ('delivered', 'failed')"
+        );
+        $stmt->execute([$user['id']]);
+        return (int) $stmt->fetchColumn();
+    } catch (Exception $e) {
+        return 0;
+    }
+}
+
+/**
  * Cart structure in session (items may come from several restaurants at the
  * same pickup stop; checkout splits them into one linked order per restaurant):
  * $_SESSION['bn_cart'] = [
@@ -289,7 +370,7 @@ function customer_logout(): void {
 }
 
 function safe_next_page(?string $next, string $fallback = 'index.php'): string {
-    $allowed = ['index.php', 'checkout.php', 'track.php'];
+    $allowed = ['index.php', 'restaurants.php', 'store.php', 'orders.php', 'checkout.php', 'track.php'];
     $clean = basename((string) ($next ?? ''));
     return in_array($clean, $allowed, true) ? $clean : $fallback;
 }

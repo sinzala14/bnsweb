@@ -79,19 +79,19 @@ $orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>busNstay | Track</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=8">
+  <link rel="stylesheet" href="assets/css/style.css?v=12">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a href="index.php" class="brand-stack">
+      <a href="orders.php" class="brand-stack">
         <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Track</span>
       </a>
       <div class="nav-actions">
-        <a href="index.php" class="icon-btn">
+        <a href="orders.php" class="icon-btn">
           <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
-          <span>Orders</span>
+          <span>My Orders</span>
         </a>
         <?php if ($user): ?>
           <a href="logout.php" class="icon-btn" title="Sign Out">
@@ -259,5 +259,10 @@ $orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
       </div>
     <?php endif; ?>
   </main>
+  <?php
+    $activeTab = 'orders';
+    $activeOrdersCount = active_orders_count($pdo, $user);
+    require __DIR__ . '/includes/bottom_nav.php';
+  ?>
 </body>
 </html>

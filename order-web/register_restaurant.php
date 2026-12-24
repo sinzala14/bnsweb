@@ -14,6 +14,37 @@ $docsDir = realpath(__DIR__ . '/..') . '/uploads/docs';
 if (!is_dir($docsDir)) {
     mkdir($docsDir, 0755, true);
 }
+$storefrontDir = realpath(__DIR__ . '/..') . '/uploads/storefront';
+if (!is_dir($storefrontDir)) {
+    mkdir($storefrontDir, 0755, true);
+}
+
+function save_storefront_image(string $field, string $storefrontDir, ?string &$err): ?string {
+    $err = null;
+    if (empty($_FILES[$field]['name'])) {
+        return null; // optional
+    }
+    if ($_FILES[$field]['error'] !== UPLOAD_ERR_OK) {
+        $err = 'Storefront image upload failed (code ' . $_FILES[$field]['error'] . ').';
+        return null;
+    }
+    if ($_FILES[$field]['size'] > 5 * 1024 * 1024) {
+        $err = 'Storefront image must be under 5 MB.';
+        return null;
+    }
+    $ext = strtolower(pathinfo($_FILES[$field]['name'], PATHINFO_EXTENSION));
+    $allowed = ['jpg', 'jpeg', 'png', 'webp', 'jfif'];
+    if (!in_array($ext, $allowed, true)) {
+        $err = 'Storefront image must be JPG, PNG, WEBP, or JFIF.';
+        return null;
+    }
+    $filename = bin2hex(random_bytes(12)) . '.' . $ext;
+    if (!move_uploaded_file($_FILES[$field]['tmp_name'], "$storefrontDir/$filename")) {
+        $err = 'Could not save storefront image.';
+        return null;
+    }
+    return '/uploads/storefront/' . $filename;
+}
 
 function save_verification_doc(string $field, string $docsDir, string $label, ?string &$err): ?string {
     $err = null;
@@ -80,13 +111,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $bizErr = null;
         $idErr  = null;
+        $sfErr  = null;
         $bizDoc = save_verification_doc('business_doc', $docsDir, 'Business document', $bizErr);
         $idDoc  = $bizErr ? null : save_verification_doc('owner_id_doc', $docsDir, 'Owner National ID', $idErr);
+        $logoUrl = ($bizErr || $idErr) ? null : save_storefront_image('storefront_image', $storefrontDir, $sfErr);
 
         if ($bizErr) {
             $error = $bizErr;
         } elseif ($idErr) {
             $error = $idErr;
+        } elseif ($sfErr) {
+            $error = $sfErr;
         } else {
             $pdo->beginTransaction();
             try {
@@ -108,10 +143,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     "INSERT INTO restaurants (
                         owner_user_id, name, description, stop_id, avg_prep_minutes,
                         station_location, is_open, approval_status, login_code,
-                        business_doc_url, owner_id_doc_url
-                     ) VALUES (?, ?, ?, ?, ?, 1, false, 'pending', ?, ?, ?)"
+                        logo_url, business_doc_url, owner_id_doc_url
+                     ) VALUES (?, ?, ?, ?, ?, 1, false, 'pending', ?, ?, ?, ?)"
                 );
-                $insR->execute([$ownerId, $restName, $desc ?: null, $stopId, $prepMin, $loginCode, $bizDoc, $idDoc]);
+                $insR->execute([$ownerId, $restName, $desc ?: null, $stopId, $prepMin, $loginCode, $logoUrl, $bizDoc, $idDoc]);
 
                 $pdo->commit();
                 $submitted = true;
@@ -254,6 +289,21 @@ HTML;
           <div class="form-row">
             <label for="description">Short Description (optional)</label>
             <input type="text" id="description" name="description" placeholder="Grilled chicken, nshima, cold drinks..." value="<?= h($_POST['description'] ?? '') ?>">
+          </div>
+
+          <div class="form-row">
+            <label>Storefront / Brand Image (recommended)</label>
+            <label class="upload-card" id="card_storefront_image">
+              <input type="file" id="storefront_image" name="storefront_image" accept=".jpg,.jpeg,.png,.webp,.jfif" onchange="previewUpload(this, 'storefront_image')">
+              <div class="upload-icon" id="icon_storefront_image">
+                <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+              </div>
+              <div class="upload-text">
+                <div class="upload-title" id="title_storefront_image">Tap to upload Storefront Logo or Photo</div>
+                <div class="upload-sub" id="sub_storefront_image">Displayed on Home &amp; Storefronts &middot; JPG, PNG, WEBP</div>
+              </div>
+              <span class="upload-pill" id="pill_storefront_image">Optional</span>
+            </label>
           </div>
 
           <div class="info-box" style="margin-top:8px;">
