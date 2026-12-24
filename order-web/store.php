@@ -58,7 +58,7 @@ $media = $restaurant ? storefront_media($restaurant['logo_url'] ?? null, $restau
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>busNstay | <?= $restaurant ? h($restaurant['name']) : 'Storefront' ?></title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=12">
+  <link rel="stylesheet" href="assets/css/style.css?v=13">
 </head>
 <body>
   <header class="topbar">
@@ -207,8 +207,8 @@ $media = $restaurant ? storefront_media($restaurant['logo_url'] ?? null, $restau
           <span id="barCount"><?= (int) $cart['count'] ?></span> &middot;
           <span id="barRestaurant" style="text-transform:capitalize;"><?= h($cart['restaurant_name'] ?: '') ?></span>
         </div>
-        <div style="font-size:13px;color:#BFDBFE;">
-          Total <strong style="color:var(--orange);">K<span id="barTotal"><?= number_format((float) $cart['grand_total'], 2) ?></span></strong>
+        <div style="font-size:13px;color:rgba(255,255,255,0.92);">
+          Total <strong style="color:#FFFFFF;">K<span id="barTotal"><?= number_format((float) $cart['grand_total'], 2) ?></span></strong>
         </div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">

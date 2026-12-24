@@ -57,7 +57,7 @@ $activeTab = 'restaurants';
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>busNstay | Restaurants</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=12">
+  <link rel="stylesheet" href="assets/css/style.css?v=13">
 </head>
 <body>
   <header class="topbar">
@@ -67,29 +67,38 @@ $activeTab = 'restaurants';
         <span class="brand-sub">Restaurants</span>
       </a>
       <div class="nav-actions">
+        <a href="orders.php" class="icon-btn" title="Track Orders">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>Track</span>
+        </a>
         <a href="checkout.php" class="cart-pill" id="topCartBtn" title="Cart">
-          <svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg>
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg>
           <span class="cart-badge" id="topCartCount"><?= (int) $cart['count'] ?></span>
         </a>
       </div>
     </div>
   </header>
 
-  <section class="hero">
+  <section class="compact-header">
     <div class="container">
-      <div class="home-welcome" style="margin-top:0;">
-        <h1>All Restaurants</h1>
-        <p>Browse partner kitchens grouped by bus stop along the route.</p>
+      <div class="route-strip">
+        <div class="route-strip-left">
+          <span class="route-strip-ico">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/></svg>
+          </span>
+          <div class="route-strip-text">
+            <span class="route-strip-kicker">Stops</span>
+            <span class="route-strip-main">All Partner Restaurants</span>
+          </div>
+        </div>
+        <span style="font-size:12px;font-weight:700;color:#BFDBFE;flex-shrink:0;"><?= count($restaurants) ?> open</span>
       </div>
-      <form class="search-bar" method="get" action="restaurants.php" style="margin-top:12px;">
+      <form class="compact-search" method="get" action="restaurants.php">
         <?php if ($stopFilter !== ''): ?><input type="hidden" name="stop_id" value="<?= h($stopFilter) ?>"><?php endif; ?>
         <div class="search-wrap">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
           <input type="search" name="q" value="<?= h($search) ?>" placeholder="Search restaurant or stop...">
         </div>
-        <button type="submit" class="btn" aria-label="Search">
-          <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-        </button>
       </form>
     </div>
   </section>
@@ -200,8 +209,8 @@ $activeTab = 'restaurants';
             <span><?= (int) $cart['count'] ?></span> &middot;
             <span style="text-transform:capitalize;"><?= h($cart['restaurant_name'] ?: '') ?></span>
           </div>
-          <div style="font-size:13px;color:#BFDBFE;">
-            Total <strong style="color:var(--orange);">K<?= number_format((float) $cart['grand_total'], 2) ?></strong>
+          <div style="font-size:13px;color:rgba(255,255,255,0.92);">
+            Total <strong style="color:#FFFFFF;">K<?= number_format((float) $cart['grand_total'], 2) ?></strong>
           </div>
         </div>
         <a href="checkout.php" class="btn">

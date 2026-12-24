@@ -111,10 +111,10 @@ function storefront_media(?string $logoUrl, string $restaurantName): array {
     }
 
     return [
-        'url'   => null,
+        'url'   => 'image.php?type=brand&file=' . rawurlencode('assorted shops.jfif'),
         'mode'  => 'cover',
         'bg'    => '#0B2545',
-        'brand' => 'default',
+        'brand' => 'assorted',
     ];
 }
 

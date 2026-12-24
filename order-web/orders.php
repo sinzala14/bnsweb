@@ -131,7 +131,7 @@ $activeTab = 'orders';
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>busNstay | Orders</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=12">
+  <link rel="stylesheet" href="assets/css/style.css?v=13">
 </head>
 <body>
   <header class="topbar">
@@ -143,12 +143,12 @@ $activeTab = 'orders';
       <div class="nav-actions">
         <?php if ($user): ?>
           <a href="logout.php" class="icon-btn" title="Sign Out">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
             <span>Sign Out</span>
           </a>
         <?php else: ?>
           <a href="auth.php?mode=login&amp;next=orders.php" class="cart-pill">
-            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
             <span>Sign In</span>
           </a>
         <?php endif; ?>
@@ -156,18 +156,14 @@ $activeTab = 'orders';
     </div>
   </header>
 
-  <section class="hero">
-    <div class="container">
-      <div class="home-welcome" style="margin-top:0;">
-        <h1>Orders &amp; Payments</h1>
-        <p>Track active orders, view delivered meals, and check your payment history.</p>
-      </div>
-      <form class="search-bar" method="get" action="track.php" style="margin-top:12px;">
+  <section class="compact-header">
+    <div class="container" style="max-width:720px;">
+      <form class="compact-search" method="get" action="track.php" style="margin-top:0;">
         <div class="search-wrap">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
           <input type="text" name="ref" placeholder="Track by Order Ref (e.g. A1B2C3D4)" required style="text-transform:uppercase;">
         </div>
-        <button type="submit" class="btn" style="width:auto;padding:0 16px;">Track</button>
+        <button type="submit" class="btn btn-sm" style="min-height:42px;padding:0 16px;">Track</button>
       </form>
     </div>
   </section>

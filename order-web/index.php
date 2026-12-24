@@ -77,66 +77,61 @@ $activeTab = 'home';
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay | Home</title>
+  <title>busNstay | Orders</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css?v=12">
+  <link rel="stylesheet" href="assets/css/style.css?v=13">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="index.php" class="brand-stack">
         <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
-        <span class="brand-sub">Storefronts</span>
+        <span class="brand-sub">Orders</span>
       </a>
       <div class="nav-actions">
+        <a href="orders.php" class="icon-btn" title="Track Orders">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>Track</span>
+        </a>
         <?php if ($user): ?>
-          <a href="orders.php" class="icon-btn" title="<?= h($user['full_name']) ?>">
-            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
-            <span><?= h($firstName) ?></span>
+          <a href="orders.php" class="icon-btn round" title="<?= h($user['full_name']) ?>">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
           </a>
         <?php else: ?>
-          <a href="auth.php?mode=login&amp;next=index.php" class="icon-btn" title="Sign In">
-            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
-            <span>Sign In</span>
+          <a href="auth.php?mode=login&amp;next=index.php" class="icon-btn round" title="Sign In">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
           </a>
         <?php endif; ?>
         <a href="checkout.php" class="cart-pill" id="topCartBtn" title="Cart">
-          <svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg>
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg>
           <span class="cart-badge" id="topCartCount"><?= (int) $cart['count'] ?></span>
         </a>
       </div>
     </div>
   </header>
 
-  <section class="hero">
+  <section class="compact-header">
     <div class="container">
-      <div class="hero-top">
-        <span class="route-badge">
-          <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M3 10h18M7 18v2M17 18v2"/></svg>
-          Livingstone &harr; Lusaka
-        </span>
-        <button type="button" class="search-toggle-btn <?= $search !== '' ? 'active' : '' ?>" id="searchToggleBtn" onclick="toggleSearch()" aria-label="Toggle search" aria-expanded="<?= $search !== '' ? 'true' : 'false' ?>">
-          <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-        </button>
-      </div>
-
-      <div class="home-welcome">
-        <h1><?= $firstName ? 'Hi ' . h($firstName) . ', choose a store' : 'Choose your storefront' ?></h1>
-        <p>Tap a store below to browse fresh foods &amp; cold drinks for your bus stop.</p>
-      </div>
-
-      <div class="search-drop <?= $search !== '' ? 'open' : '' ?>" id="searchDrop">
-        <form class="search-bar" method="get" action="index.php">
-          <?php if ($stopFilter !== ''): ?><input type="hidden" name="stop_id" value="<?= h($stopFilter) ?>"><?php endif; ?>
-          <div class="search-wrap">
-            <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-            <input type="search" id="searchInput" name="q" value="<?= h($search) ?>" placeholder="Search stores, stops, or meals...">
+      <div class="route-strip">
+        <div class="route-strip-left">
+          <span class="route-strip-ico">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M3 10h18M7 18v2M17 18v2"/></svg>
+          </span>
+          <div class="route-strip-text">
+            <span class="route-strip-kicker">Route</span>
+            <span class="route-strip-main">Livingstone &harr; Lusaka</span>
           </div>
-          <button type="submit" class="btn" aria-label="Search">
-            <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-          </button>
-        </form>
+        </div>
+        <svg class="ico ico-sm" style="color:rgba(255,255,255,0.65);" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
       </div>
+
+      <form class="compact-search" method="get" action="index.php">
+        <?php if ($stopFilter !== ''): ?><input type="hidden" name="stop_id" value="<?= h($stopFilter) ?>"><?php endif; ?>
+        <div class="search-wrap">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="search" id="searchInput" name="q" value="<?= h($search) ?>" placeholder="Search stores, meals, drinks...">
+        </div>
+      </form>
     </div>
   </section>
 
@@ -286,8 +281,8 @@ $activeTab = 'home';
           <span id="barCount"><?= (int) $cart['count'] ?></span> &middot;
           <span id="barRestaurant" style="text-transform:capitalize;"><?= h($cart['restaurant_name'] ?: '') ?></span>
         </div>
-        <div style="font-size:13px;color:#BFDBFE;">
-          Total <strong style="color:var(--orange);">K<span id="barTotal"><?= number_format((float) $cart['grand_total'], 2) ?></span></strong>
+        <div style="font-size:13px;color:rgba(255,255,255,0.92);">
+          Total <strong style="color:#FFFFFF;">K<span id="barTotal"><?= number_format((float) $cart['grand_total'], 2) ?></span></strong>
         </div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
