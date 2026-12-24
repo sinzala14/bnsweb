@@ -71,6 +71,11 @@ try {
         throw new Exception('No distance on file for this stop yet — ask an admin to add it in route_distances');
     }
     $estimatedArrival = EtaCalculator::estimateArrival($departureTime, (float) $distanceKm);
+    $etaLocal = DateTimeImmutable::createFromInterface($estimatedArrival)->setTimezone(new DateTimeZone('Africa/Lusaka'));
+    $etaMins = ((int) $etaLocal->format('H')) * 60 + (int) $etaLocal->format('i');
+    if ($etaMins < 300 || $etaMins > 1080) {
+        throw new Exception('Restaurants are closed for an estimated arrival of ' . $etaLocal->format('H:i') . '. Orders can only be placed for ETAs between 05:00 and 18:00.');
+    }
 
     // Snapshot menu item prices at order time
     $subtotal = 0;

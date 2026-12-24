@@ -182,6 +182,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             }
 
             $estimatedArrival = $etaBaseTime->modify("+{$durationSec} seconds");
+            if (!eta_within_operating_hours($estimatedArrival)) {
+                throw new Exception(eta_closed_message($estimatedArrival));
+            }
             $travelerId = $user['id'];
 
             if ($checkoutType === 'mobile_money') {
@@ -559,6 +562,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                 <strong id="etaPreviewText" style="font-size:16px;color:var(--blue-dark);">...</strong>
               </div>
 
+              <div id="etaClosedBanner" class="error-box" style="display:none;margin-bottom:14px;"></div>
+
               <div class="form-row">
                 <label for="special_instructions">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -608,9 +613,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                 </div>
               </div>
 
-              <button type="submit" class="btn" style="width:100%;font-size:15px;">
+              <button type="submit" id="placeOrderBtn" class="btn" style="width:100%;font-size:15px;" data-default-label="Place Order · K<?= number_format((float) $cart['grand_total'], 2) ?>">
                 <svg class="ico" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
-                Place Order &middot; K<?= number_format((float) $cart['grand_total'], 2) ?>
+                <span id="placeOrderBtnText">Place Order &middot; K<?= number_format((float) $cart['grand_total'], 2) ?></span>
               </button>
             </form>
           <?php endif; ?>
@@ -646,6 +651,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         const durStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`;
         const srcLabel = data.source === 'google_maps' ? 'Google Maps' : `${data.speed_limit_kmh} km/h bus avg`;
         meta.textContent = `${data.origin_label} → ${data.dest_stop_name} · ${data.distance_km} km (${durStr}, ${srcLabel})`;
+      }
+
+      const closedBanner = document.getElementById('etaClosedBanner');
+      const submitBtn = document.getElementById('placeOrderBtn');
+      const submitTxt = document.getElementById('placeOrderBtnText');
+      if (closedBanner && submitBtn && submitTxt) {
+        if (data.outside_hours) {
+          closedBanner.textContent = data.closed_message || 'Restaurants are closed. Orders can only be placed for ETAs between 05:00 and 18:00.';
+          closedBanner.style.display = 'block';
+          submitBtn.disabled = true;
+          submitBtn.style.opacity = '0.5';
+          submitBtn.style.cursor = 'not-allowed';
+          submitTxt.textContent = 'Restaurants Closed (05:00 – 18:00 ETA)';
+        } else {
+          closedBanner.style.display = 'none';
+          submitBtn.disabled = false;
+          submitBtn.style.opacity = '';
+          submitBtn.style.cursor = '';
+          submitTxt.textContent = submitBtn.getAttribute('data-default-label') || 'Place Order';
+        }
       }
 
       if (warnBox && warnTxt && sugRow) {
@@ -687,6 +712,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       }
       const travelMinutes = Math.round((distKm / BUS_SPEED_KMH) * 60);
       const eta = new Date(baseDate.getTime() + travelMinutes * 60000);
+      const etaMins = eta.getHours() * 60 + eta.getMinutes();
+      const outsideHours = etaMins < 300 || etaMins > 1080; // 05:00 to 18:00
+      const hhmm = String(eta.getHours()).padStart(2, '0') + ':' + String(eta.getMinutes()).padStart(2, '0');
       const etaDisplay = eta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' +
                          eta.toLocaleDateString([], { day: '2-digit', month: 'short' });
       const tooClose = sameStop || travelMinutes < prepMinutes;
@@ -699,6 +727,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         eta_display: etaDisplay,
         source: 'distance_table',
         too_close: tooClose,
+        outside_hours: outsideHours,
+        closed_message: outsideHours ? `Restaurants are closed for an estimated arrival of ${hhmm}. Orders can only be placed for ETAs between 05:00 and 18:00.` : null,
         warning: tooClose ? `You selected ${dest.name} — due to kitchen prep time (~${prepMinutes} min), choose a restaurant at an upcoming stop ahead or a location within your area.` : null,
         suggested_stops: allStopsData.filter((s) => s.id !== dest.id).slice(0, 5),
       });

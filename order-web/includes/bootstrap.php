@@ -130,6 +130,19 @@ function restaurant_initials(string $name): string {
     return $out !== '' ? $out : 'BN';
 }
 
+function eta_within_operating_hours(DateTimeInterface $eta): bool {
+    $tz = new DateTimeZone('Africa/Lusaka');
+    $local = DateTimeImmutable::createFromInterface($eta)->setTimezone($tz);
+    $mins = ((int) $local->format('H')) * 60 + (int) $local->format('i');
+    return $mins >= (5 * 60) && $mins <= (18 * 60); // 05:00 to 18:00 inclusive
+}
+
+function eta_closed_message(DateTimeInterface $eta): string {
+    $tz = new DateTimeZone('Africa/Lusaka');
+    $local = DateTimeImmutable::createFromInterface($eta)->setTimezone($tz);
+    return 'Restaurants are closed for an estimated arrival of ' . $local->format('H:i') . '. Orders can only be placed for ETAs between 05:00 and 18:00.';
+}
+
 function active_orders_count(PDO $pdo, ?array $user): int {
     if (!$user || empty($user['id'])) {
         return 0;

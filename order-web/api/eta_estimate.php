@@ -131,6 +131,8 @@ if ($latRaw !== null && $lngRaw !== null && is_numeric($latRaw) && is_numeric($l
 
 $travelMinutes = (int) round($durationSeconds / 60);
 $etaTime       = $baseTime->modify("+{$durationSeconds} seconds");
+$outsideHours  = !eta_within_operating_hours($etaTime);
+$closedMessage = $outsideHours ? eta_closed_message($etaTime) : null;
 
 // Suggest upcoming / alternative stops if user is at the same stop (or too close for prep time)
 $tooClose = $sameStop || ($travelMinutes < $prepMinutes);
@@ -160,5 +162,7 @@ echo json_encode([
     'same_stop'        => $sameStop,
     'too_close'        => $tooClose,
     'warning'          => $warning,
+    'outside_hours'    => $outsideHours,
+    'closed_message'   => $closedMessage,
     'suggested_stops'  => array_slice($suggestedStops, 0, 5),
 ]);
