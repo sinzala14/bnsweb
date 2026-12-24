@@ -48,20 +48,26 @@ h1, h2, h3, .brand-name {
 
 a { color: inherit; }
 
-/* ---------- Responsive Shell Layout ---------- */
+/* ---------- Responsive Shell Layout (Independent Sidebar & Body Scroll) ---------- */
 .app-shell {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .sidebar {
   width: 248px;
+  height: 100vh;
   background: var(--blue-dark);
   color: var(--white);
   display: flex;
   flex-direction: column;
   padding: 24px 16px;
   flex-shrink: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
 .sidebar-top {
@@ -155,18 +161,25 @@ a { color: inherit; }
 .content {
   flex: 1;
   min-width: 0;
+  height: 100vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 32px 36px 56px;
-  max-width: 1180px;
 }
 
 /* ---------- Mobile & Tablet Adaptation ---------- */
 @media (max-width: 920px) {
   .app-shell {
     flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
   }
 
   .sidebar {
     width: 100%;
+    height: auto;
+    overflow-y: visible;
     padding: 14px 16px 12px;
     position: sticky;
     top: 0;
@@ -216,6 +229,8 @@ a { color: inherit; }
   }
 
   .content {
+    height: auto;
+    overflow-y: visible;
     padding: 20px 16px 48px;
     max-width: 100%;
   }

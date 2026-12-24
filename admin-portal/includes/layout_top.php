@@ -19,7 +19,7 @@ if (isset($pdo) && $pdo instanceof PDO && !admin_is_agent()) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title><?= htmlspecialchars($pageTitle ?? 'busNstay | Admin') ?></title>
 <link rel="icon" type="image/jpeg" href="../order-web/assets/img/busnstay-logo.jpg">
-<link rel="stylesheet" href="assets/css/style.css?v=3">
+<link rel="stylesheet" href="assets/css/style.css?v=4">
 </head>
 <body>
 <div class="app-shell">
