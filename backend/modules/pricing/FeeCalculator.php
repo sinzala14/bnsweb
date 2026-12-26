@@ -8,7 +8,7 @@
  * Platform fee  : based on the items total (subtotal).
  *                   K1–150 = K3.50, K150–300 = K6.50, K300–500 = K11.50,
  *                   K500–1000 = K21.50 (and above).
- * Plastic bags  : K2 each. 1 bag by default; a 2nd bag is added when the cart
+ * Plastic bags  : K3 each. 1 bag by default; a 2nd bag is added when the cart
  *                 has more than 3 foods, or 3 foods together with 3+ drinks/extras.
  */
 class FeeCalculator {
@@ -16,7 +16,7 @@ class FeeCalculator {
     public const DELIVERY_FEE = 30.00;
 
     public const MAX_FOOD_ITEMS = 4;
-    public const BAG_PRICE      = 2.00;
+    public const BAG_PRICE      = 3.00;
 
     /** food count => delivery fee */
     public const DELIVERY_TIERS = [1 => 30.00, 2 => 50.00, 3 => 70.00, 4 => 100.00];

@@ -32,7 +32,11 @@ $in = body_input();
 
 $restaurantId = $in['restaurant_id'] ?? null;
 $stopId       = $in['stop_id'] ?? null;
-$busName      = trim($in['bus_name'] ?? '');
+$busCompany   = trim($in['bus_name'] ?? '');
+$seatNumber   = strtoupper(trim((string) ($in['seat_number'] ?? '')));
+$busName      = ($busCompany !== '' && $seatNumber !== '' && stripos($busCompany, 'seat') === false)
+    ? "{$busCompany} (Seat {$seatNumber})"
+    : $busCompany;
 $departureRaw = $in['customer_time_track'] ?? null;
 $items        = $in['items'] ?? [];
 $method       = $in['payment_method'] ?? null;
@@ -153,6 +157,15 @@ try {
     }
 
     $pdo->commit();
+
+    if ($seatNumber !== '') {
+        try {
+            $pdo->prepare('UPDATE orders SET seat_number = ? WHERE id = ?')
+                ->execute([$seatNumber, $orderId]);
+        } catch (Throwable $e) {
+            // Migration 018 not yet applied; bus_name already includes the seat number.
+        }
+    }
 
     try {
         $pdo->prepare('UPDATE orders SET platform_fee = ?, bag_fee = ?, bag_count = ? WHERE id = ?')

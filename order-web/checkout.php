@@ -62,8 +62,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 
     if ($error === '') {
         $busCompany   = trim($_POST['bus_name'] ?? '');
-        $busPlate     = strtoupper(trim($_POST['bus_plate'] ?? ''));
-        $busName      = ($busCompany !== '' && $busPlate !== '') ? "{$busCompany} ({$busPlate})" : $busCompany;
+        $seatNumber   = strtoupper(trim($_POST['seat_number'] ?? ''));
+        $busName      = ($busCompany !== '' && $seatNumber !== '') ? "{$busCompany} (Seat {$seatNumber})" : $busCompany;
         $departureRaw = trim($_POST['departure_time'] ?? '');
         $originStopId = trim($_POST['origin_stop_id'] ?? '');
         $travelerLat  = isset($_POST['traveler_lat']) && is_numeric($_POST['traveler_lat']) ? (float) $_POST['traveler_lat'] : null;
@@ -73,8 +73,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         $momoNetwork  = $_POST['momo_network'] ?? 'mtn_momo';
         $paymentPhone = trim($_POST['payment_phone'] ?? '');
 
-        if ($busCompany === '' || $busPlate === '' || $departureRaw === '') {
-            $error = 'Enter your bus name, number plate, and departure time.';
+        if ($busCompany === '' || $seatNumber === '' || $departureRaw === '') {
+            $error = 'Enter your bus name, seat number, and departure time.';
         } elseif ($checkoutType === 'mobile_money' && $paymentPhone === '') {
             $error = 'Enter your Mobile Money phone number.';
         } else {
@@ -297,11 +297,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             $pdo->commit();
 
             foreach ($created as $co) {
-                if ($busPlate !== '') {
+                if ($seatNumber !== '') {
                     try {
-                        $pdo->prepare('UPDATE orders SET bus_plate = ? WHERE id = ?')->execute([$busPlate, $co['id']]);
+                        $pdo->prepare('UPDATE orders SET seat_number = ? WHERE id = ?')->execute([$seatNumber, $co['id']]);
                     } catch (Throwable $e) {
-                        // Safe fallback if migration 015 hasn't been executed yet; bus_name already includes the plate.
+                        // Safe fallback if migration 018 hasn't been executed yet; bus_name already includes the seat number.
                     }
                 }
                 try {
@@ -535,11 +535,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                   <input type="text" id="bus_name" name="bus_name" required placeholder="Mazhandu / Power Tools" value="<?= h($_POST['bus_name'] ?? '') ?>">
                 </div>
                 <div class="form-row">
-                  <label for="bus_plate">
-                    <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h.01M18 12h.01M9 12h6"/></svg>
-                    Number Plate *
+                  <label for="seat_number">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M7 18v3M17 18v3M5 10V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/><rect x="4" y="10" width="16" height="8" rx="2"/></svg>
+                    Seat Number *
                   </label>
-                  <input type="text" id="bus_plate" name="bus_plate" required placeholder="e.g. BAZ 4821" style="text-transform:uppercase;font-weight:700;letter-spacing:0.05em;" value="<?= h($_POST['bus_plate'] ?? '') ?>">
+                  <input type="text" id="seat_number" name="seat_number" required placeholder="e.g. 14 or 12A" style="text-transform:uppercase;font-weight:700;letter-spacing:0.05em;" value="<?= h($_POST['seat_number'] ?? '') ?>">
                 </div>
               </div>
 
@@ -569,7 +569,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                   Note (optional)
                 </label>
-                <input type="text" id="special_instructions" name="special_instructions" placeholder="Seat #, no chili..." value="<?= h($_POST['special_instructions'] ?? '') ?>">
+                <input type="text" id="special_instructions" name="special_instructions" placeholder="No chili, extra sauce..." value="<?= h($_POST['special_instructions'] ?? '') ?>">
               </div>
 
               <div class="payment-options">
@@ -715,8 +715,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       const etaMins = eta.getHours() * 60 + eta.getMinutes();
       const outsideHours = etaMins < 300 || etaMins > 1080; // 05:00 to 18:00
       const hhmm = String(eta.getHours()).padStart(2, '0') + ':' + String(eta.getMinutes()).padStart(2, '0');
-      const etaDisplay = eta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' +
-                         eta.toLocaleDateString([], { day: '2-digit', month: 'short' });
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const etaDisplay = `${hhmm}, ${String(eta.getDate()).padStart(2, '0')} ${months[eta.getMonth()]}`;
       const tooClose = sameStop || travelMinutes < prepMinutes;
       renderEtaUi({
         origin_label: orig.name,

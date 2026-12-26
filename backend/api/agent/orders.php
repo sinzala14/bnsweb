@@ -20,7 +20,7 @@ $sql =
     "SELECT o.id, o.checkout_group, o.status, o.delivery_status,
             o.delivery_failure_reason, o.customer_complaint,
             o.assigned_at, o.delivered_at, o.estimated_arrival, o.eta_source,
-            o.bus_name, o.bus_plate, o.order_summary,
+            o.bus_name, o.seat_number, o.order_summary,
             o.subtotal, o.fee_amount, o.platform_fee, o.bag_fee, o.bag_count, o.total_amount,
             o.special_instructions, o.created_at,
             r.id AS restaurant_id, r.name AS restaurant_name,

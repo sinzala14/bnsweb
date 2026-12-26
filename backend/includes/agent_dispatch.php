@@ -30,6 +30,12 @@ function ensure_agent_dispatch_schema(PDO $pdo): void {
         $hasPinCol = (bool) $pdo->query(
             "SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'employee_pin_code'"
         )->fetchColumn();
+        $hasSeatCol = (bool) $pdo->query(
+            "SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'seat_number'"
+        )->fetchColumn();
+        if (!$hasSeatCol) {
+            $pdo->exec('ALTER TABLE orders ADD COLUMN IF NOT EXISTS seat_number VARCHAR(20)');
+        }
         if ($hasTable && $hasPinCol) {
             return;
         }

@@ -264,7 +264,7 @@ require __DIR__ . '/includes/layout_top.php';
     <div>
       <h3>2. Live Meal Tracking &amp; Delivery</h3>
       <ul class="guide-list">
-        <li>Tap an order to view <strong>Customer Name</strong>, <strong>Phone</strong> (tap to copy), <strong>Bus Name &amp; Plate</strong>, and <strong>ETA</strong>.</li>
+        <li>Tap an order to view <strong>Customer Name</strong>, <strong>Phone</strong> (tap to copy), <strong>Bus Name &amp; Seat Number</strong>, and <strong>ETA</strong>.</li>
         <li>Update meal progress on behalf of the restaurant:</li>
       </ul>
       <div class="guide-pill-row">
