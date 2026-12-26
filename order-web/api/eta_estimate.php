@@ -14,12 +14,14 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../../backend/includes/integrations.php';
 
 header('Content-Type: application/json');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
 const BUS_SPEED_LIMIT_KMH = 90.0;
 
 $pdo = order_db();
-$destStopId   = trim($_GET['dest_stop_id'] ?? '');
-$originStopId = trim($_GET['origin_stop_id'] ?? '');
+$destStopId   = strtolower(trim($_GET['dest_stop_id'] ?? ''));
+$originStopId = strtolower(trim($_GET['origin_stop_id'] ?? ''));
 $latRaw       = $_GET['lat'] ?? null;
 $lngRaw       = $_GET['lng'] ?? null;
 $departureRaw = trim($_GET['departure'] ?? '');
@@ -42,7 +44,7 @@ $stops = $pdo->query(
 
 $stopsById = [];
 foreach ($stops as $s) {
-    $stopsById[$s['id']] = $s;
+    $stopsById[strtolower((string) $s['id'])] = $s;
 }
 
 if (!isset($stopsById[$destStopId])) {
@@ -96,7 +98,7 @@ if ($latRaw !== null && $lngRaw !== null && is_numeric($latRaw) && is_numeric($l
     }
 
     $originLabel = $nearestStop ? ('Near ' . $nearestStop['name']) : 'Current GPS Location';
-    if ($distanceKm <= 12.0 || ($nearestStop && $nearestStop['id'] === $destStopId && $bestDist <= 15.0)) {
+    if ($distanceKm <= 12.0 || ($nearestStop && strtolower((string) $nearestStop['id']) === $destStopId && $bestDist <= 15.0)) {
         $sameStop = true;
     }
 } elseif ($originStopId !== '' && isset($stopsById[$originStopId])) {
@@ -151,6 +153,7 @@ if ($tooClose) {
 echo json_encode([
     'success'          => true,
     'origin_label'     => $originLabel,
+    'nearest_stop_id'  => $nearestStop ? $nearestStop['id'] : null,
     'dest_stop_name'   => $destStop['name'],
     'distance_km'      => $distanceKm,
     'speed_limit_kmh'  => BUS_SPEED_LIMIT_KMH,

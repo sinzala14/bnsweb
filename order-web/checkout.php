@@ -25,7 +25,7 @@ $allStops = $pdo->query(
 
 $stopsById = [];
 foreach ($allStops as $s) {
-    $stopsById[$s['id']] = $s;
+    $stopsById[strtolower((string) $s['id'])] = $s;
 }
 
 // Fetch restaurant prep time (slowest kitchen in the cart) for the same-stop prep-time check
@@ -152,7 +152,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             $restaurant['avg_prep_minutes'] = $maxPrep;
 
             // Compute ETA using live GPS (Google Maps or Haversine) OR bidirectional stop-to-stop at 90 km/h bus speed limit
-            $destStop = $stopsById[$stopId] ?? null;
+            $destStopKey = strtolower((string) $stopId);
+            $originStopKey = strtolower((string) $originStopId);
+            $destStop = $stopsById[$destStopKey] ?? null;
             $etaSource = 'distance_table';
             $durationSec = 45 * 60;
             $etaBaseTime = $departureTime;
@@ -168,9 +170,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                     $durationSec = (int) round(($distKm / 90.0) * 3600);
                     $etaSource   = 'gps';
                 }
-            } elseif ($originStopId !== '' && isset($stopsById[$originStopId]) && $destStop) {
-                $orig = $stopsById[$originStopId];
-                if ($originStopId === $stopId) {
+            } elseif ($originStopKey !== '' && isset($stopsById[$originStopKey]) && $destStop) {
+                $orig = $stopsById[$originStopKey];
+                if ($originStopKey === $destStopKey) {
                     $durationSec = max(15, (int) $restaurant['avg_prep_minutes']) * 60;
                 } elseif ($orig['corridor_km'] !== null && $destStop['corridor_km'] !== null) {
                     $distKm      = abs((float) $destStop['corridor_km'] - (float) $orig['corridor_km']);
@@ -693,18 +695,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       }
     }
 
+    let etaRequestSeq = 0;
+    let etaAbortController = null;
+
+    function formatEtaParts(eta) {
+      const hhmm = String(eta.getHours()).padStart(2, '0') + ':' + String(eta.getMinutes()).padStart(2, '0');
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return {
+        hhmm,
+        etaMins: eta.getHours() * 60 + eta.getMinutes(),
+        etaDisplay: `${hhmm}, ${String(eta.getDate()).padStart(2, '0')} ${months[eta.getMonth()]}`,
+      };
+    }
+
     function computeLocalStopEta() {
-      const dest = allStopsData.find((s) => s.id === destStopId);
+      const dest = allStopsData.find((s) => String(s.id).toLowerCase() === String(destStopId).toLowerCase());
       const originId = document.getElementById('origin_stop_id')?.value || '';
-      const orig = allStopsData.find((s) => s.id === originId);
+      const orig = allStopsData.find((s) => String(s.id).toLowerCase() === String(originId).toLowerCase());
       if (!dest || !orig) return;
 
       const depVal = document.getElementById('departure_time')?.value;
       const baseDate = depVal ? new Date(depVal) : new Date();
       let distKm = 0;
-      const sameStop = orig.id === dest.id;
+      const sameStop = String(orig.id).toLowerCase() === String(dest.id).toLowerCase();
       if (!sameStop) {
-        if (orig.corridor_km !== null && dest.corridor_km !== null) {
+        const hasOrigKm = orig.corridor_km !== null && orig.corridor_km !== undefined && orig.corridor_km !== '';
+        const hasDestKm = dest.corridor_km !== null && dest.corridor_km !== undefined && dest.corridor_km !== '';
+        if (hasOrigKm && hasDestKm) {
           distKm = Math.round(Math.abs(Number(dest.corridor_km) - Number(orig.corridor_km)) * 10) / 10;
         } else {
           distKm = Math.round(haversineKm(Number(orig.latitude), Number(orig.longitude), Number(dest.latitude), Number(dest.longitude)) * 1.18 * 10) / 10;
@@ -712,11 +729,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       }
       const travelMinutes = Math.round((distKm / BUS_SPEED_KMH) * 60);
       const eta = new Date(baseDate.getTime() + travelMinutes * 60000);
-      const etaMins = eta.getHours() * 60 + eta.getMinutes();
+      const { hhmm, etaMins, etaDisplay } = formatEtaParts(eta);
       const outsideHours = etaMins < 300 || etaMins > 1080; // 05:00 to 18:00
-      const hhmm = String(eta.getHours()).padStart(2, '0') + ':' + String(eta.getMinutes()).padStart(2, '0');
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      const etaDisplay = `${hhmm}, ${String(eta.getDate()).padStart(2, '0')} ${months[eta.getMonth()]}`;
       const tooClose = sameStop || travelMinutes < prepMinutes;
       renderEtaUi({
         origin_label: orig.name,
@@ -730,7 +744,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         outside_hours: outsideHours,
         closed_message: outsideHours ? `Restaurants are closed for an estimated arrival of ${hhmm}. Orders can only be placed for ETAs between 05:00 and 18:00.` : null,
         warning: tooClose ? `You selected ${dest.name} — due to kitchen prep time (~${prepMinutes} min), choose a restaurant at an upcoming stop ahead or a location within your area.` : null,
-        suggested_stops: allStopsData.filter((s) => s.id !== dest.id).slice(0, 5),
+        suggested_stops: allStopsData.filter((s) => String(s.id).toLowerCase() !== String(dest.id).toLowerCase()).slice(0, 5),
+      });
+    }
+
+    function computeLocalGpsEta(lat, lng) {
+      const dest = allStopsData.find((s) => String(s.id).toLowerCase() === String(destStopId).toLowerCase());
+      if (!dest) return;
+
+      let nearest = null;
+      let bestDist = Infinity;
+      allStopsData.forEach((s) => {
+        const d = haversineKm(lat, lng, Number(s.latitude), Number(s.longitude));
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = s;
+        }
+      });
+
+      const originSel = document.getElementById('origin_stop_id');
+      if (originSel && nearest) {
+        originSel.value = nearest.id;
+      }
+
+      const straightKm = haversineKm(lat, lng, Number(dest.latitude), Number(dest.longitude));
+      const distKm = Math.round(straightKm * 1.18 * 10) / 10;
+      const travelMinutes = Math.round((distKm / BUS_SPEED_KMH) * 60);
+      const eta = new Date(Date.now() + travelMinutes * 60000);
+      const { hhmm, etaMins, etaDisplay } = formatEtaParts(eta);
+      const outsideHours = etaMins < 300 || etaMins > 1080;
+      const sameStop = distKm <= 12.0 || (nearest && String(nearest.id).toLowerCase() === String(dest.id).toLowerCase() && bestDist <= 15.0);
+      const tooClose = sameStop || travelMinutes < prepMinutes;
+      renderEtaUi({
+        origin_label: nearest ? `Near ${nearest.name}` : 'Current GPS Location',
+        dest_stop_name: dest.name,
+        distance_km: distKm,
+        speed_limit_kmh: BUS_SPEED_KMH,
+        travel_minutes: travelMinutes,
+        eta_display: etaDisplay,
+        source: 'gps',
+        too_close: tooClose,
+        outside_hours: outsideHours,
+        closed_message: outsideHours ? `Restaurants are closed for an estimated arrival of ${hhmm}. Orders can only be placed for ETAs between 05:00 and 18:00.` : null,
+        warning: tooClose ? `You are at or very close to ${dest.name} — due to kitchen prep time (~${prepMinutes} min), choose a restaurant at an upcoming stop ahead or a location within your area.` : null,
+        suggested_stops: allStopsData.filter((s) => String(s.id).toLowerCase() !== String(dest.id).toLowerCase()).slice(0, 5),
       });
     }
 
@@ -773,29 +830,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         alert('GPS is not supported on this browser. Please choose your current stop from the list.');
         return;
       }
+      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        alert('GPS requires a secure HTTPS connection. Please open the site via https:// or choose your stop above.');
+        return;
+      }
       setGpsButtonState('idle', 'Finding your GPS location...');
+
+      const onSuccess = (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        document.getElementById('traveler_lat').value = lat.toFixed(6);
+        document.getElementById('traveler_lng').value = lng.toFixed(6);
+        setGpsButtonState('active', 'GPS Location Active (Tap to Refresh)');
+        computeLocalGpsEta(lat, lng);
+        refreshEta();
+      };
+
+      const onFinalError = (err) => {
+        setGpsButtonState('idle', 'Use My Current Location (GPS)');
+        if (err && err.code === 1) {
+          alert('Location permission was denied. Please allow location access in your browser settings or choose your stop above.');
+        } else if (err && err.code === 3) {
+          alert('GPS timed out while finding your position. Please try again or choose your stop above.');
+        } else {
+          alert('Could not determine your GPS location right now. Please choose your stop above.');
+        }
+      };
+
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          document.getElementById('traveler_lat').value = pos.coords.latitude.toFixed(6);
-          document.getElementById('traveler_lng').value = pos.coords.longitude.toFixed(6);
-          setGpsButtonState('active', 'GPS Location Active (Tap to Refresh)');
-          refreshEta();
+        onSuccess,
+        (err) => {
+          if (err && err.code === 1) {
+            onFinalError(err);
+            return;
+          }
+          // Fallback to network/coarse location when high-accuracy GPS times out or is unavailable
+          navigator.geolocation.getCurrentPosition(
+            onSuccess,
+            onFinalError,
+            { enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 }
+          );
         },
-        () => {
-          setGpsButtonState('idle', 'Use My Current Location (GPS)');
-          alert('Could not access GPS location. Please allow location access or choose your stop above.');
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
       );
     }
 
     async function refreshEta() {
       if (!destStopId) return;
+      const reqId = ++etaRequestSeq;
+      if (etaAbortController) {
+        try { etaAbortController.abort(); } catch (e) {}
+      }
+      etaAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
       const lat = document.getElementById('traveler_lat')?.value || '';
       const lng = document.getElementById('traveler_lng')?.value || '';
 
-      // Instant local calculation for stop-to-stop selection (zero lag)
-      if (!lat || !lng) {
+      // Instant local calculation (zero lag for both stop-to-stop and GPS)
+      if (lat && lng) {
+        computeLocalGpsEta(Number(lat), Number(lng));
+      } else {
         computeLocalStopEta();
       }
 
@@ -814,9 +908,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       }
 
       try {
-        const res = await fetch('api/eta_estimate.php?' + params.toString());
+        const res = await fetch('api/eta_estimate.php?' + params.toString(), {
+          cache: 'no-store',
+          signal: etaAbortController ? etaAbortController.signal : undefined,
+        });
         const data = await res.json();
-        if (data.success) renderEtaUi(data);
+        if (reqId !== etaRequestSeq) return;
+        if (data.success) {
+          if (lat && lng && data.nearest_stop_id) {
+            const originSel = document.getElementById('origin_stop_id');
+            if (originSel) originSel.value = data.nearest_stop_id;
+          }
+          renderEtaUi(data);
+        }
       } catch (e) {}
     }
 
