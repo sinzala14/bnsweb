@@ -507,15 +507,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
               <div class="form-row">
                 <label for="origin_stop_id">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
-                  Your Current Location (Automatic GPS) *
+                  Your Current Location (Tap for Accurate ETA) *
                 </label>
-                <button type="button" id="gpsBtn" class="btn btn-outline btn-sm" onclick="useLiveLocation(false)" style="width:100%;margin-bottom:6px;color:var(--blue);border-color:rgba(37,99,235,0.28);background:var(--blue-soft);">
+                <button type="button" id="gpsBtn" class="btn btn-outline btn-sm" onclick="useLiveLocation(false)" style="width:100%;margin-bottom:6px;color:var(--blue);border-color:rgba(37,99,235,0.38);background:var(--blue-soft);font-weight:700;">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-                  <span id="gpsBtnLabel">Detecting your GPS location...</span>
+                  <span id="gpsBtnLabel">Tap to Detect My Location (GPS)</span>
                 </button>
+                <div id="gpsLocationCard" style="display:none;background:#EFF6FF;border:1px solid rgba(37,99,235,0.25);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:13px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span><span class="subtle">You are in:</span> <strong id="gpsActualPlace" style="color:var(--blue-dark);">...</strong></span>
+                    <span id="gpsNextStopBadge" style="background:#FFFFFF;border:1px solid rgba(37,99,235,0.2);color:var(--blue-dark);padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;"></span>
+                  </div>
+                </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                  <div id="gpsStatusNote" class="subtle" style="font-size:12px;display:none;"></div>
-                  <button type="button" id="showManualStopBtn" onclick="openManualStopPicker()" style="background:none;border:none;padding:0;color:var(--blue);font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;display:none;">
+                  <div id="gpsStatusNote" class="subtle" style="font-size:12px;">Tap the button above for accurate GPS distance from your exact town.</div>
+                  <button type="button" id="showManualStopBtn" onclick="openManualStopPicker()" style="background:none;border:none;padding:0;color:var(--blue);font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">
                     Select stop manually
                   </button>
                 </div>
@@ -654,6 +660,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     const destStopId = <?= json_encode($cart['stop_id'] ?? '') ?>;
     const prepMinutes = <?= (int) $restaurantPrepMin ?>;
     const allStopsData = <?= json_encode(array_values($allStops)) ?>;
+    const corridorPlacesData = <?= json_encode(corridor_known_places()) ?>;
     const BUS_SPEED_KMH = 90;
 
     function haversineKm(lat1, lng1, lat2, lng2) {
@@ -677,6 +684,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         const durStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`;
         const srcLabel = data.source === 'google_maps' ? 'Google Maps' : `${data.speed_limit_kmh} km/h bus avg`;
         meta.textContent = `${data.origin_label} → ${data.dest_stop_name} · ${data.distance_km} km (${durStr}, ${srcLabel})`;
+      }
+
+      const locCard = document.getElementById('gpsLocationCard');
+      const placeEl = document.getElementById('gpsActualPlace');
+      const nextBadge = document.getElementById('gpsNextStopBadge');
+      if (locCard && placeEl && nextBadge) {
+        if (data.current_place) {
+          placeEl.textContent = data.current_place;
+          if (data.next_stop_name) {
+            const kmTxt = data.next_stop_km !== null && data.next_stop_km !== undefined ? ` (${data.next_stop_km} km)` : '';
+            nextBadge.textContent = `Next stop: ${data.next_stop_name}${kmTxt}`;
+            nextBadge.style.display = 'inline-block';
+          } else {
+            nextBadge.style.display = 'none';
+          }
+          locCard.style.display = 'block';
+        } else {
+          locCard.style.display = 'none';
+        }
       }
 
       const closedBanner = document.getElementById('etaClosedBanner');
@@ -786,12 +812,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         }
       });
 
+      // Match actual town along Livingstone <-> Kafue <-> Lusaka corridor instantly
+      let nearestTown = null;
+      let bestTownDist = Infinity;
+      corridorPlacesData.forEach((p) => {
+        const d = haversineKm(lat, lng, Number(p.lat), Number(p.lng));
+        if (d < bestTownDist) {
+          bestTownDist = d;
+          nearestTown = p;
+        }
+      });
+      const currentPlace = (nearestTown && bestTownDist <= 45)
+        ? (bestTownDist <= 12 ? nearestTown.name : `Near ${nearestTown.name}`)
+        : (nearest ? `Near ${nearest.name}` : 'Current GPS Location');
+
+      // Find next bus stop ahead toward destination
+      const straightKm = haversineKm(lat, lng, Number(dest.latitude), Number(dest.longitude));
+      let nextStop = null;
+      let bestNextDist = Infinity;
+      allStopsData.forEach((s) => {
+        const dUserToStop = haversineKm(lat, lng, Number(s.latitude), Number(s.longitude));
+        const dStopToDest = haversineKm(Number(s.latitude), Number(s.longitude), Number(dest.latitude), Number(dest.longitude));
+        const isDest = String(s.id).toLowerCase() === String(dest.id).toLowerCase();
+        if ((isDest || dStopToDest < straightKm) && dUserToStop >= 3.0) {
+          if (dUserToStop < bestNextDist) {
+            bestNextDist = dUserToStop;
+            nextStop = s;
+          }
+        }
+      });
+      if (!nextStop) {
+        nextStop = nearest;
+        bestNextDist = bestDist;
+      }
+
       const originSel = document.getElementById('origin_stop_id');
       if (originSel && nearest) {
         originSel.value = nearest.id;
       }
 
-      const straightKm = haversineKm(lat, lng, Number(dest.latitude), Number(dest.longitude));
       const distKm = Math.round(straightKm * 1.18 * 10) / 10;
       const travelMinutes = Math.round((distKm / BUS_SPEED_KMH) * 60);
       const eta = new Date(Date.now() + travelMinutes * 60000);
@@ -800,7 +859,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       const sameStop = distKm <= 12.0 || (nearest && String(nearest.id).toLowerCase() === String(dest.id).toLowerCase() && bestDist <= 15.0);
       const tooClose = sameStop || travelMinutes < prepMinutes;
       renderEtaUi({
-        origin_label: nearest ? `Near ${nearest.name}` : 'Current GPS Location',
+        origin_label: currentPlace,
+        current_place: currentPlace,
+        next_stop_name: nextStop ? nextStop.name : null,
+        next_stop_km: nextStop ? Math.round(bestNextDist * 1.18 * 10) / 10 : null,
         dest_stop_name: dest.name,
         distance_km: distKm,
         speed_limit_kmh: BUS_SPEED_KMH,
@@ -1006,9 +1068,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     }
 
     refreshEta();
-    if (document.getElementById('gpsBtn')) {
-      useLiveLocation(true);
-    }
   </script>
 </body>
 </html>

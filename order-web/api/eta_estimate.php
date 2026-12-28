@@ -67,6 +67,9 @@ $distanceKm      = 0.0;
 $durationSeconds = 0;
 $source          = 'distance_table';
 $originLabel     = '';
+$currentPlace    = null;
+$nextStopName    = null;
+$nextStopKm      = null;
 $sameStop        = false;
 $nearestStop     = null;
 
@@ -74,7 +77,7 @@ if ($latRaw !== null && $lngRaw !== null && is_numeric($latRaw) && is_numeric($l
     $lat = (float) $latRaw;
     $lng = (float) $lngRaw;
 
-    // Find closest stop to user's live GPS
+    // Find closest bus stop to user's live GPS
     $bestDist = PHP_FLOAT_MAX;
     foreach ($stops as $s) {
         $d = haversine_km($lat, $lng, (float) $s['latitude'], (float) $s['longitude']);
@@ -84,6 +87,36 @@ if ($latRaw !== null && $lngRaw !== null && is_numeric($latRaw) && is_numeric($l
         }
     }
 
+    // Reverse-geocode actual town/place name (Google Maps -> Nominatim -> corridor towns)
+    $resolvedPlace = google_maps_reverse_geocode($lat, $lng);
+    $currentPlace  = $resolvedPlace !== '' ? $resolvedPlace : ($nearestStop ? ('Near ' . $nearestStop['name']) : 'Current GPS Location');
+
+    // Determine the next bus stop along the corridor toward the destination stop
+    $distToDestDirect = haversine_km($lat, $lng, (float) $destStop['latitude'], (float) $destStop['longitude']);
+    $bestNextStop = null;
+    $bestNextDist = PHP_FLOAT_MAX;
+    foreach ($stops as $s) {
+        $dUserToStop = haversine_km($lat, $lng, (float) $s['latitude'], (float) $s['longitude']);
+        $dStopToDest = haversine_km((float) $s['latitude'], (float) $s['longitude'], (float) $destStop['latitude'], (float) $destStop['longitude']);
+        // A stop is "ahead" toward destination if it is closer to dest than the user is (or IS the dest stop)
+        // and is at least 3 km away from the user's current position.
+        $isDest = strtolower((string) $s['id']) === $destStopId;
+        if (($isDest || $dStopToDest < $distToDestDirect) && $dUserToStop >= 3.0) {
+            if ($dUserToStop < $bestNextDist) {
+                $bestNextDist = $dUserToStop;
+                $bestNextStop = $s;
+            }
+        }
+    }
+    if (!$bestNextStop && $nearestStop) {
+        $bestNextStop = $nearestStop;
+        $bestNextDist = $bestDist;
+    }
+    if ($bestNextStop) {
+        $nextStopName = $bestNextStop['name'];
+        $nextStopKm   = round($bestNextDist * 1.18, 1);
+    }
+
     // Try Google Maps Distance Matrix first
     $gEst = google_maps_route_estimate($lat, $lng, (float) $destStop['latitude'], (float) $destStop['longitude']);
     if ($gEst) {
@@ -91,13 +124,13 @@ if ($latRaw !== null && $lngRaw !== null && is_numeric($latRaw) && is_numeric($l
         $durationSeconds = $gEst['duration_seconds'];
         $source          = 'google_maps';
     } else {
-        $straightKm      = haversine_km($lat, $lng, (float) $destStop['latitude'], (float) $destStop['longitude']);
+        $straightKm      = $distToDestDirect;
         $distanceKm      = round($straightKm * 1.18, 1); // highway road factor
         $durationSeconds = (int) round(($distanceKm / BUS_SPEED_LIMIT_KMH) * 3600);
         $source          = 'gps';
     }
 
-    $originLabel = $nearestStop ? ('Near ' . $nearestStop['name']) : 'Current GPS Location';
+    $originLabel = $currentPlace;
     if ($distanceKm <= 12.0 || ($nearestStop && strtolower((string) $nearestStop['id']) === $destStopId && $bestDist <= 15.0)) {
         $sameStop = true;
     }
@@ -153,6 +186,9 @@ if ($tooClose) {
 echo json_encode([
     'success'          => true,
     'origin_label'     => $originLabel,
+    'current_place'    => $currentPlace,
+    'next_stop_name'   => $nextStopName,
+    'next_stop_km'     => $nextStopKm,
     'nearest_stop_id'  => $nearestStop ? $nearestStop['id'] : null,
     'dest_stop_name'   => $destStop['name'],
     'distance_km'      => $distanceKm,

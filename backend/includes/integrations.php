@@ -65,7 +65,126 @@ function google_maps_eta_seconds(float $fromLat, float $fromLng, float $toLat, f
     return $est ? (int) $est['duration_seconds'] : 0;
 }
 
+/**
+ * Known towns and highway landmarks along the Livingstone <-> Kafue <-> Lusaka corridor
+ * (T1 / Great North Road) used as an instant offline fallback when external geocoding
+ * is unavailable or unconfigured.
+ *
+ * @return array<int, array{name: string, lat: float, lng: float}>
+ */
+function corridor_known_places(): array {
+    return [
+        ['name' => 'Livingstone', 'lat' => -17.8419, 'lng' => 25.8543],
+        ['name' => 'Simonga',     'lat' => -17.7520, 'lng' => 25.8890],
+        ['name' => 'Natebe',      'lat' => -17.6480, 'lng' => 25.9500],
+        ['name' => 'Zimba',       'lat' => -17.3167, 'lng' => 26.2000],
+        ['name' => 'Kalomo',      'lat' => -17.0333, 'lng' => 26.4833],
+        ['name' => 'Tara',        'lat' => -16.9250, 'lng' => 26.7450],
+        ['name' => 'Choma',       'lat' => -16.8097, 'lng' => 26.9756],
+        ['name' => 'Batoka',      'lat' => -16.7833, 'lng' => 27.2333],
+        ['name' => 'Pemba',       'lat' => -16.5333, 'lng' => 27.3667],
+        ['name' => 'Muzoka',      'lat' => -16.4333, 'lng' => 27.4167],
+        ['name' => 'Chisekesi',   'lat' => -16.3667, 'lng' => 27.4333],
+        ['name' => 'Monze',       'lat' => -16.2725, 'lng' => 27.4794],
+        ['name' => 'Rusangu',     'lat' => -16.2333, 'lng' => 27.5167],
+        ['name' => 'Magoye',      'lat' => -16.0000, 'lng' => 27.6000],
+        ['name' => 'Mazabuka',    'lat' => -15.8560, 'lng' => 27.7614],
+        ['name' => 'Nakambala',   'lat' => -15.8400, 'lng' => 27.7900],
+        ['name' => 'Nega Nega',   'lat' => -15.7950, 'lng' => 27.9500],
+        ['name' => 'Munali Hills','lat' => -15.8050, 'lng' => 28.0300],
+        ['name' => 'Turnpike',    'lat' => -15.7950, 'lng' => 28.1100],
+        ['name' => 'Kafue',       'lat' => -15.7690, 'lng' => 28.1820],
+        ['name' => 'Chilanga',    'lat' => -15.5500, 'lng' => 28.2700],
+        ['name' => 'Lusaka',      'lat' => -15.3875, 'lng' => 28.3228],
+    ];
+}
+
+/**
+ * Reverse-geocodes GPS coordinates into a human-friendly town/place name.
+ * Priority:
+ *   1. Google Maps Geocoding API (when GOOGLE_MAPS_API_KEY is configured)
+ *   2. OpenStreetMap Nominatim (free fallback)
+ *   3. Nearest known Livingstone <-> Kafue <-> Lusaka corridor town
+ */
 function google_maps_reverse_geocode(float $lat, float $lng): string {
+    $apiKey = defined('GOOGLE_MAPS_API_KEY') ? GOOGLE_MAPS_API_KEY : (getenv('GOOGLE_MAPS_API_KEY') ?: '');
+    if ($apiKey !== '' && !str_starts_with($apiKey, 'YOUR_')) {
+        $url = 'https://maps.googleapis.com/maps/api/geocode/json?' . http_build_query([
+            'latlng' => "{$lat},{$lng}",
+            'key'    => $apiKey,
+        ]);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 5,
+        ]);
+        $resp = curl_exec($ch);
+        $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($http >= 200 && $http < 300 && $resp) {
+            $data = json_decode((string) $resp, true);
+            $results = $data['results'] ?? [];
+            $preferredTypes = ['locality', 'sublocality', 'sublocality_level_1', 'administrative_area_level_2', 'administrative_area_level_3', 'neighborhood', 'route'];
+            foreach ($preferredTypes as $wantType) {
+                foreach ($results as $res) {
+                    foreach (($res['address_components'] ?? []) as $comp) {
+                        if (in_array($wantType, $comp['types'] ?? [], true) && !empty($comp['long_name'])) {
+                            return (string) $comp['long_name'];
+                        }
+                    }
+                }
+            }
+            if (!empty($results[0]['formatted_address'])) {
+                $parts = explode(',', (string) $results[0]['formatted_address']);
+                return trim($parts[0]);
+            }
+        }
+    }
+
+    // Fallback 1: OpenStreetMap Nominatim reverse geocoding
+    $nomUrl = 'https://nominatim.openstreetmap.org/reverse?' . http_build_query([
+        'format' => 'jsonv2',
+        'lat'    => $lat,
+        'lon'    => $lng,
+        'zoom'   => 12,
+    ]);
+    $ch = curl_init($nomUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 4,
+        CURLOPT_USERAGENT      => 'BusNstay/1.0 (https://boigrify.store)',
+    ]);
+    $nomResp = curl_exec($ch);
+    $nomHttp = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($nomHttp >= 200 && $nomHttp < 300 && $nomResp) {
+        $nomData = json_decode((string) $nomResp, true);
+        $addr = $nomData['address'] ?? [];
+        foreach (['town', 'city', 'village', 'suburb', 'hamlet', 'municipality', 'county', 'state_district'] as $key) {
+            if (!empty($addr[$key])) {
+                return (string) $addr[$key];
+            }
+        }
+        if (!empty($nomData['name'])) {
+            return (string) $nomData['name'];
+        }
+    }
+
+    // Fallback 2: Nearest known corridor town along Livingstone <-> Kafue <-> Lusaka
+    $bestName = '';
+    $bestKm = PHP_FLOAT_MAX;
+    foreach (corridor_known_places() as $place) {
+        $d = haversine_km($lat, $lng, $place['lat'], $place['lng']);
+        if ($d < $bestKm) {
+            $bestKm = $d;
+            $bestName = $place['name'];
+        }
+    }
+    if ($bestName !== '' && $bestKm <= 45.0) {
+        return $bestKm <= 12.0 ? $bestName : ('Near ' . $bestName);
+    }
     return '';
 }
 
