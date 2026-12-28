@@ -36,6 +36,94 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $flash = 'Error: ' . $e->getMessage();
             }
         }
+    } elseif ($action === 'restore_order') {
+        $orderId = trim($_POST['order_id'] ?? '');
+        if ($orderId !== '') {
+            $pdo->beginTransaction();
+            try {
+                $chk = $pdo->prepare('SELECT id, status, checkout_group FROM orders WHERE id = ? FOR UPDATE');
+                $chk->execute([$orderId]);
+                $target = $chk->fetch();
+                if (!$target) {
+                    throw new Exception('Order not found.');
+                }
+                if ($target['status'] !== 'cancelled') {
+                    throw new Exception('Only cancelled orders can be restored.');
+                }
+
+                $groupIds = [$target['id']];
+                if (!empty($target['checkout_group'])) {
+                    $gStmt = $pdo->prepare("SELECT id FROM orders WHERE checkout_group = ? AND status = 'cancelled' FOR UPDATE");
+                    $gStmt->execute([$target['checkout_group']]);
+                    $foundIds = $gStmt->fetchAll(PDO::FETCH_COLUMN);
+                    if ($foundIds) {
+                        $groupIds = $foundIds;
+                    }
+                }
+
+                foreach ($groupIds as $gid) {
+                    $pdo->prepare(
+                        "UPDATE orders
+                         SET status = 'confirmed',
+                             delivery_status = 'pending',
+                             delivery_failure_reason = NULL,
+                             approved_by = COALESCE(approved_by, ?),
+                             approved_at = COALESCE(approved_at, now()),
+                             updated_at = now()
+                         WHERE id = ?"
+                    )->execute([$_SESSION['admin_id'], $gid]);
+
+                    $pdo->prepare(
+                        "UPDATE payments
+                         SET status = 'held_escrow', updated_at = now()
+                         WHERE order_id = ? AND status != 'paid_out'"
+                    )->execute([$gid]);
+
+                    $pdo->prepare(
+                        "INSERT INTO order_status_history (order_id, status, changed_by, note)
+                         VALUES (?, 'confirmed', ?, 'Restored from cancelled and confirmed by admin')"
+                    )->execute([$gid, $_SESSION['admin_id']]);
+                }
+
+                $pdo->commit();
+
+                $assignedAgent = assign_stop_agent_to_orders($pdo, $groupIds, true);
+
+                // Notify restaurant(s) via FCM push
+                $pushStmt = $pdo->prepare(
+                    "SELECT r.firebase_device_token AS rest_token, u.firebase_device_token AS owner_token,
+                            o.total_amount, cust.full_name AS customer_name
+                     FROM orders o
+                     JOIN restaurants r ON r.id = o.restaurant_id
+                     JOIN users u ON u.id = r.owner_user_id
+                     JOIN users cust ON cust.id = o.traveler_id
+                     WHERE o.id = ?"
+                );
+                foreach ($groupIds as $gid) {
+                    $pushStmt->execute([$gid]);
+                    $pInfo = $pushStmt->fetch();
+                    $deviceToken = $pInfo ? ($pInfo['rest_token'] ?: ($pInfo['owner_token'] ?? '')) : '';
+                    if ($deviceToken !== '') {
+                        $refShort = strtoupper(substr($gid, 0, 8));
+                        firebase_send_push(
+                            $deviceToken,
+                            'Restored Order #' . $refShort,
+                            ($pInfo['customer_name'] ?? 'Traveler') . ' — K' . number_format((float) ($pInfo['total_amount'] ?? 0), 2),
+                            ['order_id' => $gid, 'type' => 'new_order']
+                        );
+                    }
+                }
+
+                $refList = implode(', ', array_map(static fn($id) => '#' . strtoupper(substr($id, 0, 8)), $groupIds));
+                $agentNote = $assignedAgent
+                    ? ' Assigned to Agent #' . ($assignedAgent['agent_number'] ?? '?') . ' (' . $assignedAgent['full_name'] . ').'
+                    : '';
+                $flash = 'Restored & confirmed order ' . $refList . ' back to the kitchen.' . $agentNote;
+            } catch (Exception $e) {
+                $pdo->rollBack();
+                $flash = 'Error: ' . $e->getMessage();
+            }
+        }
     } elseif ($action === 'auto_assign_agent') {
         $orderId = trim($_POST['order_id'] ?? '');
         if ($orderId !== '') {
@@ -224,6 +312,12 @@ include __DIR__ . '/includes/layout_top.php';
             <div style="margin-top:6px;">
               <a href="approve_order.php?order_id=<?= rawurlencode($o['id']) ?>" class="btn btn-sm">Approve Payment &rarr;</a>
             </div>
+          <?php elseif ($o['status'] === 'cancelled'): ?>
+            <form method="post" style="margin-top:6px;" onsubmit="return confirm('Restore this cancelled order and confirm it back to the kitchen &amp; agent?');">
+              <input type="hidden" name="action" value="restore_order">
+              <input type="hidden" name="order_id" value="<?= htmlspecialchars($o['id']) ?>">
+              <button type="submit" class="btn btn-sm" style="background:#16A34A;color:#fff;">Restore &amp; Confirm</button>
+            </form>
           <?php elseif (isset($nextStepMap[$o['status']]) && ($o['delivery_status'] ?? 'pending') !== 'delivered'): ?>
             <?php [$nextStatus, $nextLabel] = $nextStepMap[$o['status']]; ?>
             <form method="post" style="margin-top:6px;">
