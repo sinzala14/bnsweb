@@ -5,6 +5,70 @@ require_once __DIR__ . '/../backend/includes/mailer.php';
 admin_require_login();
 $pdo = admin_db();
 
+$storefrontDir = realpath(__DIR__ . '/..') . '/uploads/storefront';
+if (!is_dir($storefrontDir)) {
+    mkdir($storefrontDir, 0755, true);
+}
+
+function handle_storefront_upload(string $fieldName, string $storefrontDir, ?string &$errorOut): ?string {
+    $errorOut = null;
+    if (empty($_FILES[$fieldName]['name'])) {
+        return null;
+    }
+    if ($_FILES[$fieldName]['error'] !== UPLOAD_ERR_OK) {
+        $errorOut = 'Storefront photo upload failed (code ' . $_FILES[$fieldName]['error'] . ').';
+        return null;
+    }
+    $ext = strtolower(pathinfo($_FILES[$fieldName]['name'], PATHINFO_EXTENSION));
+    if (in_array($ext, ['heic', 'heif'], true)) {
+        $errorOut = 'HEIC photos are not supported — please upload JPG, PNG, WEBP, GIF, or JFIF.';
+        return null;
+    }
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'jfif'], true)) {
+        $errorOut = 'Unsupported storefront file type (.' . htmlspecialchars($ext) . '). Use JPG, PNG, WEBP, GIF, or JFIF.';
+        return null;
+    }
+    $filename = bin2hex(random_bytes(8)) . '.' . $ext;
+    if (move_uploaded_file($_FILES[$fieldName]['tmp_name'], "$storefrontDir/$filename")) {
+        return '/uploads/storefront/' . $filename;
+    }
+    $errorOut = 'Storefront photo upload failed unexpectedly.';
+    return null;
+}
+
+function delete_storefront_file(?string $logoUrl, string $storefrontDir): void {
+    if (!$logoUrl || !str_contains($logoUrl, '/uploads/storefront/')) {
+        return;
+    }
+    $base = basename($logoUrl);
+    if ($base !== '' && preg_match('/^[a-f0-9]{16,32}\.(jpg|jpeg|png|webp|gif|jfif)$/i', $base)) {
+        $path = $storefrontDir . DIRECTORY_SEPARATOR . $base;
+        if (is_file($path)) {
+            @unlink($path);
+        }
+    }
+}
+
+function admin_storefront_thumb(?string $logoUrl): ?string {
+    if (!$logoUrl) {
+        return null;
+    }
+    if (preg_match('#^https?://#i', $logoUrl)) {
+        return $logoUrl;
+    }
+    $base = basename($logoUrl);
+    if (str_contains($logoUrl, '/uploads/storefront/') && preg_match('/^[a-f0-9]{16,32}\.(jpg|jpeg|png|webp|gif|jfif)$/i', $base)) {
+        return 'image.php?type=storefront&file=' . rawurlencode($base);
+    }
+    if (str_contains($logoUrl, '/store_front/') && preg_match('/^[a-zA-Z0-9 _.-]+\.(jpg|jpeg|png|webp|gif|jfif)$/i', $base)) {
+        return 'image.php?type=brand&file=' . rawurlencode($base);
+    }
+    if ($base !== '' && preg_match('/^[a-f0-9]{16,32}\.(jpg|jpeg|png|webp|gif|jfif)$/i', $base)) {
+        return 'image.php?file=' . rawurlencode($base);
+    }
+    return null;
+}
+
 function generate_restaurant_code(PDO $pdo): string {
     $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     $len = strlen($alphabet);
@@ -23,6 +87,7 @@ function generate_restaurant_code(PDO $pdo): string {
 }
 
 $message = '';
+$messageIsError = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form = $_POST['form'] ?? 'new_vendor';
 
@@ -63,10 +128,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $ownerId = $_SESSION['admin_id'];
             }
 
+            $logoError = null;
+            $logoUrl = handle_storefront_upload('storefront_image', $storefrontDir, $logoError);
+
             $loginCode = generate_restaurant_code($pdo);
             $restStmt = $pdo->prepare(
-                "INSERT INTO restaurants (owner_user_id, name, description, stop_id, avg_prep_minutes, station_location, is_open, approval_status, login_code)
-                 VALUES (?, ?, ?, ?, ?, ?, true, 'approved', ?)"
+                "INSERT INTO restaurants (owner_user_id, name, description, stop_id, avg_prep_minutes, station_location, is_open, approval_status, login_code, logo_url)
+                 VALUES (?, ?, ?, ?, ?, ?, true, 'approved', ?, ?)"
             );
             $restStmt->execute([
                 $ownerId,
@@ -76,12 +144,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 (int) ($_POST['avg_prep_minutes'] ?: 15),
                 (int) ($_POST['station_location'] ?? 1),
                 $loginCode,
+                $logoUrl,
             ]);
             $pdo->commit();
-            $message = 'Restaurant "' . trim($_POST['restaurant_name']) . '" added! Restaurant Login Code: ' . $loginCode;
+            $message = 'Storefront "' . trim($_POST['restaurant_name']) . '" added! Restaurant Login Code: ' . $loginCode;
+            if ($logoError) {
+                $message .= ' (Photo warning: ' . $logoError . ')';
+                $messageIsError = true;
+            }
         } catch (Exception $e) {
             $pdo->rollBack();
             $message = 'Error: ' . $e->getMessage();
+            $messageIsError = true;
         }
     } elseif ($form === 'regen_code') {
         $newCode = generate_restaurant_code($pdo);
@@ -94,6 +168,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $dlUrl     = trim($_POST['download_url'] ?? '');
         if ($toEmail === '' || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
             $message = 'Error: No valid email on file for this restaurant.';
+            $messageIsError = true;
         } else {
             $subject = "Your BusNstay Restaurant App & Login Code ({$loginCode})";
             $html = build_busnstay_code_email_html(
@@ -109,49 +184,91 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = $sent['ok']
                 ? "Invite & Restaurant Code sent to {$toEmail}!"
                 : 'Email failed: ' . ($sent['error'] ?? 'Check RESEND_API_KEY');
+            $messageIsError = !$sent['ok'];
         }
     } elseif ($form === 'update_vendor') {
-        $pdo->prepare('UPDATE restaurants SET name = ?, description = ?, stop_id = ?, avg_prep_minutes = ?, station_location = ? WHERE id = ?')
-            ->execute([
-                trim($_POST['name']),
-                trim($_POST['description'] ?? '') ?: null,
-                $_POST['stop_id'],
-                (int) ($_POST['avg_prep_minutes'] ?: 15),
-                (int) ($_POST['station_location'] ?? 1),
-                $_POST['restaurant_id'],
-            ]);
-        $message = 'Restaurant updated.';
+        $restId = $_POST['restaurant_id'] ?? '';
+        $logoError = null;
+        $newLogoUrl = handle_storefront_upload('storefront_image', $storefrontDir, $logoError);
+        if ($newLogoUrl !== null) {
+            $oldLogo = $pdo->prepare('SELECT logo_url FROM restaurants WHERE id = ?');
+            $oldLogo->execute([$restId]);
+            delete_storefront_file($oldLogo->fetchColumn() ?: null, $storefrontDir);
+
+            $pdo->prepare('UPDATE restaurants SET name = ?, description = ?, stop_id = ?, avg_prep_minutes = ?, station_location = ?, logo_url = ? WHERE id = ?')
+                ->execute([
+                    trim($_POST['name']),
+                    trim($_POST['description'] ?? '') ?: null,
+                    $_POST['stop_id'],
+                    (int) ($_POST['avg_prep_minutes'] ?: 15),
+                    (int) ($_POST['station_location'] ?? 1),
+                    $newLogoUrl,
+                    $restId,
+                ]);
+        } else {
+            $pdo->prepare('UPDATE restaurants SET name = ?, description = ?, stop_id = ?, avg_prep_minutes = ?, station_location = ? WHERE id = ?')
+                ->execute([
+                    trim($_POST['name']),
+                    trim($_POST['description'] ?? '') ?: null,
+                    $_POST['stop_id'],
+                    (int) ($_POST['avg_prep_minutes'] ?: 15),
+                    (int) ($_POST['station_location'] ?? 1),
+                    $restId,
+                ]);
+        }
+        $message = $logoError ? ('Restaurant updated (photo skipped: ' . $logoError . ')') : 'Storefront updated.';
+        $messageIsError = (bool) $logoError;
+    } elseif ($form === 'delete_storefront_photo') {
+        $restId = $_POST['restaurant_id'] ?? '';
+        $oldLogo = $pdo->prepare('SELECT logo_url FROM restaurants WHERE id = ?');
+        $oldLogo->execute([$restId]);
+        delete_storefront_file($oldLogo->fetchColumn() ?: null, $storefrontDir);
+        $pdo->prepare('UPDATE restaurants SET logo_url = NULL WHERE id = ?')->execute([$restId]);
+        $message = 'Storefront photo deleted.';
     } elseif ($form === 'toggle_open') {
         $pdo->prepare('UPDATE restaurants SET is_open = NOT is_open WHERE id = ?')
             ->execute([$_POST['restaurant_id']]);
-        $message = 'Restaurant open/closed status updated.';
+        $message = 'Storefront open/closed status updated.';
     } elseif ($form === 'toggle_freeze') {
         $pdo->prepare("UPDATE users SET is_frozen = NOT is_frozen WHERE id = (SELECT owner_user_id FROM restaurants WHERE id = ?) AND role != 'admin'")
             ->execute([$_POST['restaurant_id']]);
         $message = 'Vendor account status updated.';
     } elseif ($form === 'delete_vendor') {
-        $pdo->prepare('DELETE FROM restaurants WHERE id = ?')->execute([$_POST['restaurant_id']]);
-        $message = 'Restaurant deleted.';
+        $restId = $_POST['restaurant_id'] ?? '';
+        try {
+            $oldLogo = $pdo->prepare('SELECT logo_url FROM restaurants WHERE id = ?');
+            $oldLogo->execute([$restId]);
+            $prevLogo = $oldLogo->fetchColumn() ?: null;
+
+            $pdo->prepare('DELETE FROM restaurants WHERE id = ?')->execute([$restId]);
+            delete_storefront_file($prevLogo, $storefrontDir);
+            $message = 'Storefront deleted.';
+        } catch (PDOException $e) {
+            $message = 'Cannot delete this storefront because it has existing orders. Close it instead to hide it from customers.';
+            $messageIsError = true;
+        }
     }
 }
 
 $appDownloadUrl = trim((string) ($pdo->query("SELECT value FROM system_settings WHERE key = 'restaurant_app_download_url'")->fetchColumn() ?: 'https://boigrify.store/downloads/busnstay-restaurant.apk'));
 
 $vendors = $pdo->query(
-    "SELECT r.id, r.name, r.description, r.is_open, r.avg_prep_minutes, r.stop_id, r.approval_status, r.station_location, r.login_code,
+    "SELECT r.id, r.name, r.description, r.logo_url, r.is_open, r.avg_prep_minutes, r.stop_id, r.approval_status, r.station_location, r.login_code,
             s.name AS stop_name, u.id AS owner_id, u.full_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email, u.role AS owner_role, u.is_frozen
      FROM restaurants r JOIN stops s ON s.id = r.stop_id JOIN users u ON u.id = r.owner_user_id ORDER BY r.name"
 )->fetchAll();
 $stops = $pdo->query('SELECT id, name FROM stops ORDER BY sequence_no, name')->fetchAll();
 
-$pageTitle = 'Restaurants — BusNstay | Admin';
+$pageTitle = 'Storefronts & Restaurants — BusNstay | Admin';
 $active = 'vendors';
 include __DIR__ . '/includes/layout_top.php';
 ?>
-<div class="page-header"><h1>Restaurants &amp; Vendors</h1></div>
-<p class="subtle" style="margin-bottom:20px;">Add restaurants, generate their <strong>Restaurant Login Code</strong>, and share the Restaurant App download link via WhatsApp or Gmail.</p>
+<div class="page-header"><h1>Storefronts &amp; Restaurants</h1></div>
+<p class="subtle" style="margin-bottom:20px;">Add or delete storefronts, upload or remove storefront photos, generate <strong>Restaurant Login Codes</strong>, and share the Restaurant App link via WhatsApp or Gmail.</p>
 
-<?php if ($message): ?><div class="card" style="border-color:var(--yellow);font-weight:600;"><?= htmlspecialchars($message) ?></div><?php endif; ?>
+<?php if ($message): ?>
+  <div class="card" style="border-color:<?= $messageIsError ? '#E8590C' : 'var(--yellow)' ?>;<?= $messageIsError ? 'color:#A33;' : '' ?>font-weight:600;"><?= htmlspecialchars($message) ?></div>
+<?php endif; ?>
 
 <div class="card">
   <h2 style="margin-top:0;font-size:15px;">Restaurant App Download Link (Shared in WhatsApp &amp; Email Invites)</h2>
@@ -166,11 +283,11 @@ include __DIR__ . '/includes/layout_top.php';
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0;font-size:16px;">Add a Restaurant</h2>
-  <form method="post">
+  <h2 style="margin-top:0;font-size:16px;">Add a Storefront / Restaurant</h2>
+  <form method="post" enctype="multipart/form-data">
     <input type="hidden" name="form" value="new_vendor">
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
-      <div class="form-row"><label>Restaurant name *</label><input type="text" name="restaurant_name" required></div>
+      <div class="form-row"><label>Storefront / Restaurant Name *</label><input type="text" name="restaurant_name" required></div>
       <div class="form-row">
         <label>Serves stop *</label>
         <select name="stop_id" required>
@@ -178,23 +295,25 @@ include __DIR__ . '/includes/layout_top.php';
         </select>
       </div>
       <div class="form-row"><label>Avg prep time (min)</label><input type="number" name="avg_prep_minutes" value="15" min="1"></div>
+      <div class="form-row"><label>Storefront Photo / Logo</label><input type="file" name="storefront_image" accept="image/png,image/jpeg,image/webp,image/gif"></div>
       <div class="form-row"><label>Restaurant WhatsApp / Phone</label><input type="text" name="owner_phone" placeholder="+260977..."></div>
       <div class="form-row"><label>Restaurant Email (for Gmail invite)</label><input type="email" name="owner_email" placeholder="kitchen@restaurant.com"></div>
       <div class="form-row"><label>Contact Name</label><input type="text" name="owner_name" placeholder="Manager name"></div>
     </div>
     <div class="form-row"><label>Description (optional)</label><textarea name="description" rows="2"></textarea></div>
-    <button type="submit" class="btn">Add Restaurant &amp; Generate Code</button>
+    <button type="submit" class="btn">Add Storefront &amp; Generate Code</button>
   </form>
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0;font-size:16px;">All Restaurants (<?= count($vendors) ?>)</h2>
+  <h2 style="margin-top:0;font-size:16px;">All Storefronts (<?= count($vendors) ?>)</h2>
   <table>
-    <thead><tr><th>Restaurant</th><th>Login Code</th><th>Contact</th><th>Status</th><th>Share App &amp; Code</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Storefront</th><th>Login Code</th><th>Contact</th><th>Status</th><th>Share App &amp; Code</th><th>Actions</th></tr></thead>
     <tbody>
       <?php foreach ($vendors as $v): ?>
       <?php
         $code = $v['login_code'] ?: '—';
+        $thumbUrl = admin_storefront_thumb($v['logo_url'] ?? null);
         $shareMsg = "Welcome {$v['name']} to BusNstay!\n\n"
                   . "1. Download the BusNstay Restaurant App:\n{$appDownloadUrl}\n\n"
                   . "2. Open the app and sign in with your Restaurant Code:\n*{$code}*\n\n"
@@ -210,8 +329,26 @@ include __DIR__ . '/includes/layout_top.php';
       ?>
       <tr>
         <td>
-          <strong><?= htmlspecialchars($v['name']) ?></strong><br>
-          <span class="subtle"><?= htmlspecialchars($v['stop_name']) ?> &middot; <?= (int) $v['avg_prep_minutes'] ?>m</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <?php if ($thumbUrl): ?>
+              <img src="<?= htmlspecialchars($thumbUrl) ?>" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex-shrink:0;">
+            <?php else: ?>
+              <div style="width:46px;height:46px;border-radius:10px;background:var(--yellow-soft);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--blue-dark);flex-shrink:0;">
+                <?= htmlspecialchars(strtoupper(substr($v['name'], 0, 2))) ?>
+              </div>
+            <?php endif; ?>
+            <div>
+              <strong><?= htmlspecialchars($v['name']) ?></strong><br>
+              <span class="subtle"><?= htmlspecialchars($v['stop_name']) ?> &middot; <?= (int) $v['avg_prep_minutes'] ?>m</span>
+              <?php if (!empty($v['logo_url'])): ?>
+                <form method="post" style="margin-top:4px;" onsubmit="return confirm('Remove this storefront photo?');">
+                  <input type="hidden" name="form" value="delete_storefront_photo">
+                  <input type="hidden" name="restaurant_id" value="<?= $v['id'] ?>">
+                  <button type="submit" style="background:none;border:none;padding:0;color:#DC2626;font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;">Remove photo</button>
+                </form>
+              <?php endif; ?>
+            </div>
+          </div>
         </td>
         <td>
           <span style="background:#0B2545;color:#F97316;padding:4px 9px;border-radius:6px;font-weight:700;font-family:monospace;letter-spacing:0.05em;">
@@ -252,7 +389,7 @@ include __DIR__ . '/includes/layout_top.php';
             <button type="submit" class="btn btn-outline btn-sm"><?= $v['is_open'] ? 'Close' : 'Open' ?></button>
           </form>
           <button type="button" class="btn btn-outline btn-sm" onclick="const r=document.getElementById('edit-<?= $v['id'] ?>');r.style.display=r.style.display==='table-row'?'none':'table-row'">Edit</button>
-          <form method="post" style="display:inline;" onsubmit="return confirm('Delete this restaurant?');">
+          <form method="post" style="display:inline;" onsubmit="return confirm('Delete this storefront?');">
             <input type="hidden" name="form" value="delete_vendor"><input type="hidden" name="restaurant_id" value="<?= $v['id'] ?>">
             <button type="submit" class="btn btn-danger btn-sm">Delete</button>
           </form>
@@ -260,7 +397,7 @@ include __DIR__ . '/includes/layout_top.php';
       </tr>
       <tr id="edit-<?= $v['id'] ?>" style="display:none;background:var(--cream);">
         <td colspan="6">
-          <form method="post" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:10px 0;">
+          <form method="post" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:10px 0;">
             <input type="hidden" name="form" value="update_vendor"><input type="hidden" name="restaurant_id" value="<?= $v['id'] ?>">
             <div class="form-row" style="margin:0;"><label>Name</label><input type="text" name="name" value="<?= htmlspecialchars($v['name']) ?>" required></div>
             <div class="form-row" style="margin:0;"><label>Description</label><input type="text" name="description" value="<?= htmlspecialchars($v['description'] ?? '') ?>"></div>
@@ -271,12 +408,13 @@ include __DIR__ . '/includes/layout_top.php';
               </select>
             </div>
             <div class="form-row" style="margin:0;"><label>Prep (min)</label><input type="number" name="avg_prep_minutes" value="<?= (int) $v['avg_prep_minutes'] ?>" style="width:80px;"></div>
+            <div class="form-row" style="margin:0;"><label>Storefront Photo (optional)</label><input type="file" name="storefront_image" accept="image/png,image/jpeg,image/webp,image/gif"></div>
             <button type="submit" class="btn">Save</button>
           </form>
         </td>
       </tr>
       <?php endforeach; ?>
-      <?php if (!$vendors): ?><tr><td colspan="6" class="subtle">No restaurants yet.</td></tr><?php endif; ?>
+      <?php if (!$vendors): ?><tr><td colspan="6" class="subtle">No storefronts yet.</td></tr><?php endif; ?>
     </tbody>
   </table>
 </div>
