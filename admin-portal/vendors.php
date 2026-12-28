@@ -95,14 +95,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($toEmail === '' || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
             $message = 'Error: No valid email on file for this restaurant.';
         } else {
-            $subject = "Your busNstay Restaurant App & Login Code ({$loginCode})";
+            $subject = "Your BusNstay Restaurant App & Login Code ({$loginCode})";
             $html = build_busnstay_code_email_html(
                 "Welcome {$restName}!",
-                "Download the busNstay Restaurant App and sign in using your Restaurant Code below:",
+                "Download the BusNstay Restaurant App and sign in using your Restaurant Code below:",
                 $loginCode,
                 "Download link: {$dlUrl}"
             );
-            $text = "Welcome {$restName} to busNstay!\n\n"
+            $text = "Welcome {$restName} to BusNstay!\n\n"
                   . "1. Download the Restaurant App:\n{$dlUrl}\n\n"
                   . "2. Open the app and sign in with your Restaurant Code:\n{$loginCode}\n";
             $sent = send_resend_email($toEmail, $subject, $html, $text);
@@ -195,8 +195,8 @@ include __DIR__ . '/includes/layout_top.php';
       <?php foreach ($vendors as $v): ?>
       <?php
         $code = $v['login_code'] ?: '—';
-        $shareMsg = "Welcome {$v['name']} to busNstay!\n\n"
-                  . "1. Download the busNstay Restaurant App:\n{$appDownloadUrl}\n\n"
+        $shareMsg = "Welcome {$v['name']} to BusNstay!\n\n"
+                  . "1. Download the BusNstay Restaurant App:\n{$appDownloadUrl}\n\n"
                   . "2. Open the app and sign in with your Restaurant Code:\n*{$code}*\n\n"
                   . "You will receive instant order notifications once payments are approved.";
         $waDigits = preg_replace('/\D+/', '', (string) ($v['owner_phone'] ?? ''));
@@ -205,7 +205,7 @@ include __DIR__ . '/includes/layout_top.php';
         }
         $waHref = 'https://wa.me/' . $waDigits . '?text=' . rawurlencode($shareMsg);
         $mailtoHref = 'mailto:' . rawurlencode((string) ($v['owner_email'] ?? ''))
-                    . '?subject=' . rawurlencode("busNstay Restaurant App & Login Code ({$code})")
+                    . '?subject=' . rawurlencode("BusNstay Restaurant App & Login Code ({$code})")
                     . '&body=' . rawurlencode(str_replace('*', '', $shareMsg));
       ?>
       <tr>

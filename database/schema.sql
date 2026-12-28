@@ -89,6 +89,8 @@ CREATE TABLE menu_items (
     is_featured     BOOLEAN NOT NULL DEFAULT false,  -- admin-curated "Today's Specials" on the Home screen
     is_available    BOOLEAN NOT NULL DEFAULT true,
     image_url       TEXT,   -- set by the vendor or admin when adding the item; price is not editable after creation
+    size_options    JSONB NOT NULL DEFAULT '[]'::jsonb,
+    addon_options   JSONB NOT NULL DEFAULT '[]'::jsonb,
     approval_status approval_status NOT NULL DEFAULT 'approved',
     rejection_reason TEXT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -146,7 +148,8 @@ CREATE TABLE order_items (
     line_total      NUMERIC(10,2) NOT NULL,
     meal_status     VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (meal_status IN ('pending', 'preparing', 'ready', 'delivered', 'unavailable')),
     is_available_at_delivery BOOLEAN NOT NULL DEFAULT true,
-    customer_complaint TEXT
+    customer_complaint TEXT,
+    selected_options JSONB
 );
 
 CREATE TABLE order_status_history (

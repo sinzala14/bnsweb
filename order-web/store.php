@@ -1,10 +1,11 @@
 <?php
 /**
- * busNstay Ordering Web — Storefront Foods & Drinks Menu (store.php?id=...).
+ * BusNstay Ordering Web — Storefront Foods & Drinks Menu (store.php?id=...).
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
 $pdo = order_db();
+ensure_menu_options_schema($pdo);
 $restaurantId = trim($_GET['id'] ?? '');
 $restaurant = null;
 $items = [];
@@ -23,7 +24,7 @@ if ($restaurantId !== '' && preg_match('/^[0-9a-f-]{36}$/i', $restaurantId)) {
 
     if ($restaurant) {
         $mStmt = $pdo->prepare(
-            "SELECT id, name, description, price, category, is_featured, image_url
+            "SELECT id, name, description, price, category, is_featured, image_url, size_options, addon_options
              FROM menu_items
              WHERE restaurant_id = ?
                AND approval_status = 'approved'
@@ -35,6 +36,18 @@ if ($restaurantId !== '' && preg_match('/^[0-9a-f-]{36}$/i', $restaurantId)) {
         $mStmt->execute([$restaurant['id']]);
         $items = $mStmt->fetchAll();
     }
+}
+
+$menuItemsMap = [];
+foreach ($items as $it) {
+    $menuItemsMap[$it['id']] = [
+        'id'          => $it['id'],
+        'name'        => $it['name'],
+        'description' => $it['description'] ?? '',
+        'price'       => (float) $it['price'],
+        'sizes'       => parse_menu_option_list($it['size_options'] ?? []),
+        'addons'      => parse_menu_option_list($it['addon_options'] ?? []),
+    ];
 }
 
 $counts = ['all' => count($items), 'food' => 0, 'drink' => 0, 'extra' => 0];
@@ -56,7 +69,7 @@ $media = $restaurant ? storefront_media($restaurant['logo_url'] ?? null, $restau
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay | <?= $restaurant ? h($restaurant['name']) : 'Storefront' ?></title>
+  <title>BusNstay | <?= $restaurant ? h($restaurant['name']) : 'Storefront' ?></title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=16">
 </head>
@@ -148,8 +161,13 @@ $media = $restaurant ? storefront_media($restaurant['logo_url'] ?? null, $restau
         </div>
 
         <div class="menu-grid" id="storeMenuGrid">
-          <?php foreach ($items as $item): ?>
-            <?php $img = menu_image_url($item['image_url']); ?>
+          <?php foreach ($items as $item):
+            $img = menu_image_url($item['image_url']);
+            $itSizes  = $menuItemsMap[$item['id']]['sizes'] ?? [];
+            $itAddons = $menuItemsMap[$item['id']]['addons'] ?? [];
+            $hasOpts  = !empty($itSizes) || !empty($itAddons);
+            $startPrice = menu_item_starting_price($item);
+          ?>
             <article class="menu-card" data-category="<?= h($item['category']) ?>" data-name="<?= h(strtolower($item['name'] . ' ' . ($item['description'] ?? ''))) ?>">
               <div class="menu-thumb">
                 <?php if ($img): ?>
@@ -171,12 +189,17 @@ $media = $restaurant ? storefront_media($restaurant['logo_url'] ?? null, $restau
               <div class="menu-body">
                 <h3><?= h($item['name']) ?></h3>
                 <?php if (!empty($item['description'])): ?>
-                  <div class="subtle" style="margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;"><?= h($item['description']) ?></div>
+                  <div class="subtle" style="margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;"><?= h($item['description']) ?></div>
+                <?php endif; ?>
+                <?php if ($hasOpts): ?>
+                  <div style="font-size:11px;font-weight:700;color:var(--blue);margin-bottom:8px;">
+                    <?= $itSizes && $itAddons ? 'Sizes &amp; Toppings' : ($itSizes ? 'Choose Size' : '+ Toppings / Add-ons') ?>
+                  </div>
                 <?php endif; ?>
                 <div class="menu-footer">
-                  <span class="price">K<?= number_format((float) $item['price'], 2) ?></span>
+                  <span class="price"><?= $itSizes ? '<span style="font-size:11px;font-weight:600;color:var(--muted);">From </span>' : '' ?>K<?= number_format($startPrice, 2) ?></span>
                   <?php if (!empty($restaurant['is_open'])): ?>
-                    <button type="button" class="btn-add" aria-label="Add <?= h($item['name']) ?>" onclick="addToCart('<?= h($item['id']) ?>', '<?= h($item['name']) ?>')">
+                    <button type="button" class="btn-add" aria-label="Add <?= h($item['name']) ?>" onclick="handleAddClick('<?= h($item['id']) ?>', '<?= h($item['name']) ?>')">
                       <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
                     </button>
                   <?php endif; ?>
@@ -226,6 +249,7 @@ $media = $restaurant ? storefront_media($restaurant['logo_url'] ?? null, $restau
   <?php require __DIR__ . '/includes/bottom_nav.php'; ?>
 
   <div class="toast" id="toast"></div>
+  <?php require __DIR__ . '/includes/customize_modal.php'; ?>
 
   <script>
     let activeCategory = 'all';
@@ -275,16 +299,27 @@ $media = $restaurant ? storefront_media($restaurant['logo_url'] ?? null, $restau
       }
     }
 
-    async function addToCart(menuItemId, itemName, forceSwitch = false) {
+    window.MENU_ITEMS_MAP = <?= json_encode($menuItemsMap) ?>;
+
+    async function addToCart(menuItemId, itemName, forceSwitch = false, opts = {}) {
+      const payload = {
+        action: 'add',
+        menu_item_id: menuItemId,
+        qty: opts.qty || 1,
+        force_switch: forceSwitch,
+      };
+      if (opts.selected_size) payload.selected_size = opts.selected_size;
+      if (opts.selected_addons && opts.selected_addons.length) payload.selected_addons = opts.selected_addons;
+
       const res = await fetch('api/cart.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'add', menu_item_id: menuItemId, qty: 1, force_switch: forceSwitch })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (data.conflict) {
         if (confirm(data.error)) {
-          return addToCart(menuItemId, itemName, true);
+          return addToCart(menuItemId, itemName, true, opts);
         }
         return;
       }

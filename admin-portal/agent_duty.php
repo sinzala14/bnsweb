@@ -40,10 +40,10 @@ function format_whatsapp_digits(string $phone): string {
 function build_agent_share_message(string $fullName, ?string $stopName, ?int $agentNum, string $pinCode, string $apkUrl): string {
     $roleLine = $stopName
         ? "Assigned Stop: *{$stopName}*" . ($agentNum ? " (Stop Agent *#{$agentNum}*)" : '')
-        : 'Role: *busNstay Agent*';
-    return "Hello {$fullName}, welcome to the busNstay Agent team!\n\n"
+        : 'Role: *BusNstay Agent*';
+    return "Hello {$fullName}, welcome to the BusNstay Agent team!\n\n"
          . "{$roleLine}\n\n"
-         . "1. Download the *busNstay Agent App*:\n{$apkUrl}\n\n"
+         . "1. Download the *BusNstay Agent App*:\n{$apkUrl}\n\n"
          . "2. Open the app and sign in using your *Personal Key*:\n*{$pinCode}*\n"
          . "_(Use this same Personal Key for order payment approvals.)_\n\n"
          . "Keep notifications enabled so you receive instant stop delivery alerts.";
@@ -151,9 +151,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $flash = 'Valid agent email and Personal Key are required to send email invite.';
             $flashIsError = true;
         } else {
-            $subject = "Your busNstay Agent App & Personal Key ({$pinCode})";
+            $subject = "Your BusNstay Agent App & Personal Key ({$pinCode})";
             $intro = ($stopLabel !== '' ? "Assigned to {$stopLabel}. " : '')
-                   . 'Download the busNstay Agent App and sign in using your Personal Key below:';
+                   . 'Download the BusNstay Agent App and sign in using your Personal Key below:';
             $html = build_busnstay_code_email_html("Welcome {$agentName}!", $intro, $pinCode, "Download link: {$agentApkUrl}");
             $text = build_agent_share_message($agentName, $stopLabel ?: null, null, $pinCode, $agentApkUrl);
             $sent = send_resend_email($toEmail, $subject, $html, str_replace('*', '', $text));

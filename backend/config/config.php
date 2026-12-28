@@ -97,6 +97,6 @@ define('ORDER_WEB_URL', rtrim($envOrderUrl, '/'));
 // ---------- EMAIL (RESEND) ----------
 define('RESEND_API_KEY', getenv('RESEND_API_KEY') ?: '');
 define('MAIL_FROM_EMAIL', getenv('MAIL_FROM_EMAIL') ?: 'no-reply@boigrify.store');
-define('MAIL_FROM_NAME', getenv('MAIL_FROM_NAME') ?: 'busNstay');
+define('MAIL_FROM_NAME', getenv('MAIL_FROM_NAME') ?: 'BusNstay');
 
 

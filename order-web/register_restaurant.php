@@ -1,8 +1,8 @@
 <?php
 /**
- * busNstay Ordering Web — Restaurant Partner Registration.
+ * BusNstay Ordering Web — Restaurant Partner Registration.
  * Restaurants submit details + required Business Document & Owner ID for admin review,
- * and can download the busNstay Restaurant App immediately while awaiting approval.
+ * and can download the BusNstay Restaurant App immediately while awaiting approval.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
@@ -153,7 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $submittedRestaurant = $restName;
 
                 // Send "Application Received" email via Resend with app download link (code is sent ONLY after admin approves)
-                $subject = "busNstay Partner Application Received — {$restName}";
+                $subject = "BusNstay Partner Application Received — {$restName}";
                 $safeRest = htmlspecialchars($restName, ENT_QUOTES, 'UTF-8');
                 $safeDl   = htmlspecialchars($appDownloadUrl, ENT_QUOTES, 'UTF-8');
                 $html = <<<HTML
@@ -162,12 +162,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body style="margin:0;padding:24px;background:#F2F5FA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0F172A;">
   <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
     <div style="background:#0B2545;padding:18px 24px;text-align:center;">
-      <span style="font-size:24px;font-weight:700;color:#FFFFFF;">bus<span style="color:#F97316;">N</span>stay</span>
+      <span style="font-size:24px;font-weight:700;color:#FFFFFF;">Bus<span style="color:#F97316;">N</span>stay</span>
     </div>
     <div style="padding:24px;text-align:center;">
       <h2 style="margin:0 0 8px;color:#0B2545;">Application Received!</h2>
       <p style="margin:0 0 18px;font-size:14px;color:#475569;">Thanks for registering <strong>{$safeRest}</strong>. Our admin team is reviewing your business documents and ID. Once approved, we will email &amp; WhatsApp your <strong>Restaurant Login Code</strong>.</p>
-      <p style="margin:0 0 18px;font-size:13px;color:#475569;">In the meantime, download and install the busNstay Restaurant App:</p>
+      <p style="margin:0 0 18px;font-size:13px;color:#475569;">In the meantime, download and install the BusNstay Restaurant App:</p>
       <a href="{$safeDl}" style="display:inline-block;background:#F97316;color:#FFFFFF;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:12px;">Download Restaurant App &rarr;</a>
     </div>
   </div>
@@ -178,7 +178,7 @@ HTML;
                     $ownerEmail,
                     $subject,
                     $html,
-                    "Thanks for registering {$restName} on busNstay! Our admin team is reviewing your documents. Once approved, we'll send your Restaurant Login Code. Download the app in the meantime: {$appDownloadUrl}"
+                    "Thanks for registering {$restName} on BusNstay! Our admin team is reviewing your documents. Once approved, we'll send your Restaurant Login Code. Download the app in the meantime: {$appDownloadUrl}"
                 );
             } catch (Exception $e) {
                 $pdo->rollBack();
@@ -193,7 +193,7 @@ HTML;
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay | Register Restaurant</title>
+  <title>BusNstay | Register Restaurant</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=8">
 </head>
@@ -201,7 +201,7 @@ HTML;
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="index.php" class="brand-stack">
-        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-wordmark">Bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Partner</span>
       </a>
       <div class="nav-actions">
@@ -226,7 +226,7 @@ HTML;
 
         <div class="info-box orange" style="text-align:left;">
           <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></svg>
-          <span>Download the <strong>busNstay Restaurant App</strong> now so you're ready to sign in the moment your code arrives.</span>
+          <span>Download the <strong>BusNstay Restaurant App</strong> now so you're ready to sign in the moment your code arrives.</span>
         </div>
 
         <div style="display:grid;gap:10px;margin-top:14px;">

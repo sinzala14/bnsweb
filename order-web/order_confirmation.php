@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Mobile-First Order Confirmation.
+ * BusNstay Ordering Web — Mobile-First Order Confirmation.
  * Approval code is strictly hidden from customers.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
@@ -77,7 +77,7 @@ $isApproved = ($lead['status'] !== 'placed' && $lead['payment_status'] === 'held
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay | Order <?= h($orderRef) ?></title>
+  <title>BusNstay | Order <?= h($orderRef) ?></title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=8">
 </head>
@@ -85,7 +85,7 @@ $isApproved = ($lead['status'] !== 'placed' && $lead['payment_status'] === 'held
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="index.php" class="brand-stack">
-        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-wordmark">Bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Order Placed</span>
       </a>
       <div class="nav-actions">

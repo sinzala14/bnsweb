@@ -26,6 +26,7 @@ if (!headers_sent() && !str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/api/') && 
 require_once __DIR__ . '/../../backend/includes/env_loader.php';
 require_once __DIR__ . '/../../backend/config/config.php';
 require_once __DIR__ . '/../../backend/includes/mailer.php';
+require_once __DIR__ . '/../../backend/includes/menu_options.php';
 require_once __DIR__ . '/../../backend/modules/pricing/FeeCalculator.php';
 require_once __DIR__ . '/../../backend/modules/eta/EtaCalculator.php';
 

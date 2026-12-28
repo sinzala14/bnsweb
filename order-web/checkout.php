@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Mobile-First Checkout.
+ * BusNstay Ordering Web — Mobile-First Checkout.
  * Supports:
  *   - Ordering from any stop before the destination stop (bidirectional)
  *   - Live GPS "Use My Location" + Google Maps Distance Matrix / 90 km/h bus speed limit ETA
@@ -10,6 +10,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/../backend/includes/integrations.php';
 
 $pdo = order_db();
+ensure_menu_options_schema($pdo);
 $cart = cart_summary();
 $user = customer_user();
 $agentDutyEmail = get_agent_on_duty_email($pdo);
@@ -98,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                  WHERE id = ? AND approval_status = 'approved' AND is_open = true"
             );
             $mStmt = $pdo->prepare(
-                "SELECT id, name, price, category
+                "SELECT id, name, price, category, size_options, addon_options
                  FROM menu_items
                  WHERE id = ? AND restaurant_id = ? AND approval_status = 'approved' AND is_available = true"
             );
@@ -127,11 +128,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                         throw new Exception('An item in your cart is unavailable.');
                     }
                     $qty = max(1, (int) $ci['qty']);
-                    $lineTotal = round((float) $menuItem['price'] * $qty, 2);
-                    $gSubtotal += $lineTotal;
-                    $lineItems[] = [$menuItem['id'], $menuItem['name'], $menuItem['price'], $qty, $lineTotal];
-                    $summaryParts[] = "{$qty} x {$menuItem['name']}";
-                    $allPriced[] = ['price' => $menuItem['price'], 'qty' => $qty, 'category' => $menuItem['category'] ?? 'food'];
+                    $resolved = resolve_item_customization(
+                        $menuItem,
+                        isset($ci['selected_size']) ? (string) $ci['selected_size'] : null,
+                        is_array($ci['selected_addons'] ?? null) ? $ci['selected_addons'] : []
+                    );
+                    $unitPrice   = $resolved['unit_price'];
+                    $displayName = mb_substr($resolved['display_name'], 0, 150);
+                    $lineTotal   = round($unitPrice * $qty, 2);
+                    $gSubtotal  += $lineTotal;
+                    $optPayload  = ($resolved['selected_size'] !== null || !empty($resolved['selected_addons']))
+                        ? json_encode([
+                            'size'   => $resolved['selected_size'],
+                            'addons' => $resolved['selected_addons'],
+                        ])
+                        : null;
+                    $lineItems[] = [$menuItem['id'], $displayName, $unitPrice, $qty, $lineTotal, $optPayload];
+                    $summaryParts[] = "{$qty} x {$displayName}";
+                    $allPriced[] = ['price' => $unitPrice, 'qty' => $qty, 'category' => $menuItem['category'] ?? 'food'];
                 }
                 $orderGroups[] = [
                     'restaurant'   => $restaurant,
@@ -218,8 +232,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                  ) RETURNING id"
             );
             $itemStmt = $pdo->prepare(
-                'INSERT INTO order_items (order_id, menu_item_id, item_name, unit_price, quantity, line_total)
-                 VALUES (?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, menu_item_id, item_name, unit_price, quantity, line_total, selected_options)
+                 VALUES (?, ?, ?, ?, ?, ?, ?::jsonb)'
             );
             $histStmt = $pdo->prepare(
                 "INSERT INTO order_status_history (order_id, status, changed_by, note)
@@ -362,7 +376,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay | Checkout</title>
+  <title>BusNstay | Checkout</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=8">
 </head>
@@ -370,7 +384,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="index.php" class="brand-stack">
-        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-wordmark">Bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Checkout</span>
       </a>
       <div class="nav-actions">
@@ -407,16 +421,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             <?php if ($cart['restaurant_count'] > 1): ?>
               <div class="subtle" style="margin-top:10px;font-weight:700;text-transform:capitalize;color:var(--blue-dark);"><?= h($grp['restaurant_name']) ?></div>
             <?php endif; ?>
-            <?php foreach ($grp['items'] as $item): ?>
+            <?php foreach ($grp['items'] as $item):
+              $cKey = $item['cart_key'] ?? $item['id'];
+            ?>
             <div class="summary-row" style="border-bottom:1px solid var(--line);">
               <div>
-                <div style="font-weight:600;text-transform:capitalize;"><?= h($item['name']) ?></div>
+                <div style="font-weight:600;"><?= h($item['name']) ?></div>
                 <div class="subtle">K<?= number_format((float) $item['price'], 2) ?><?= ($item['category'] ?? 'food') !== 'food' ? ' &middot; ' . h(ucfirst($item['category'])) : '' ?></div>
               </div>
               <div class="qty-ctrl">
-                <button type="button" class="qty-btn" onclick="updateQty('<?= h($item['id']) ?>', <?= (int) $item['qty'] - 1 ?>)">-</button>
+                <button type="button" class="qty-btn" onclick="updateQty('<?= h($cKey) ?>', <?= (int) $item['qty'] - 1 ?>)">-</button>
                 <span><?= (int) $item['qty'] ?></span>
-                <button type="button" class="qty-btn" onclick="updateQty('<?= h($item['id']) ?>', <?= (int) $item['qty'] + 1 ?>)">+</button>
+                <button type="button" class="qty-btn" onclick="updateQty('<?= h($cKey) ?>', <?= (int) $item['qty'] + 1 ?>)">+</button>
               </div>
             </div>
             <?php endforeach; ?>
@@ -491,19 +507,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
               <div class="form-row">
                 <label for="origin_stop_id">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
-                  From (Your Current Stop) *
+                  Your Current Location (GPS or Manual Stop) *
                 </label>
-                <select id="origin_stop_id" name="origin_stop_id" onchange="clearGpsAndEstimate()">
-                  <?php foreach ($allStops as $s): ?>
-                    <option value="<?= h($s['id']) ?>" <?= ($_POST['origin_stop_id'] ?? $defaultOriginStopId) === $s['id'] ? 'selected' : '' ?>>
-                      <?= h($s['name']) ?><?= $s['id'] === $cart['stop_id'] ? ' (Same stop as restaurant)' : '' ?>
-                    </option>
-                  <?php endforeach; ?>
-                </select>
-                <button type="button" id="gpsBtn" class="btn btn-outline btn-sm" onclick="useLiveLocation()" style="width:100%;margin-top:8px;color:var(--blue);border-color:rgba(37,99,235,0.28);background:var(--blue-soft);">
+                <button type="button" id="gpsBtn" class="btn btn-outline btn-sm" onclick="useLiveLocation(false)" style="width:100%;margin-bottom:8px;color:var(--blue);border-color:rgba(37,99,235,0.28);background:var(--blue-soft);">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
                   <span id="gpsBtnLabel">Use My Current Location (GPS)</span>
                 </button>
+                <div id="gpsStatusNote" class="subtle" style="font-size:12px;margin-bottom:8px;display:none;"></div>
+                <div id="manualStopWrap">
+                  <select id="origin_stop_id" name="origin_stop_id" onchange="clearGpsAndEstimate()">
+                    <?php foreach ($allStops as $s): ?>
+                      <option value="<?= h($s['id']) ?>" <?= ($_POST['origin_stop_id'] ?? $defaultOriginStopId) === $s['id'] ? 'selected' : '' ?>>
+                        <?= h($s['name']) ?><?= $s['id'] === $cart['stop_id'] ? ' (Same stop as restaurant)' : '' ?>
+                      </option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
               </div>
 
               <div class="form-row">
@@ -816,25 +835,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       }
     }
 
+    function setGpsStatus(msg, tone = 'muted') {
+      const note = document.getElementById('gpsStatusNote');
+      if (!note) return;
+      if (!msg) {
+        note.style.display = 'none';
+        note.textContent = '';
+        return;
+      }
+      note.style.display = 'block';
+      note.textContent = msg;
+      note.style.color = tone === 'green' ? 'var(--green)' : (tone === 'warn' ? '#B45309' : 'var(--muted)');
+      note.style.fontWeight = tone === 'muted' ? '500' : '600';
+    }
+
     function clearGpsAndEstimate() {
       const lat = document.getElementById('traveler_lat');
       const lng = document.getElementById('traveler_lng');
       if (lat) lat.value = '';
       if (lng) lng.value = '';
       setGpsButtonState('idle', 'Use My Current Location (GPS)');
+      setGpsStatus('Using manual stop selection. Tap GPS above anytime to switch back to live location.', 'muted');
       refreshEta();
     }
 
-    function useLiveLocation() {
+    function useLiveLocation(isAuto = false) {
       if (!navigator.geolocation) {
-        alert('GPS is not supported on this browser. Please choose your current stop from the list.');
+        setGpsButtonState('idle', 'Use My Current Location (GPS)');
+        setGpsStatus('GPS is not supported on this browser — please select your current stop manually below.', 'warn');
+        if (!isAuto) refreshEta();
         return;
       }
       if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-        alert('GPS requires a secure HTTPS connection. Please open the site via https:// or choose your stop above.');
+        setGpsButtonState('idle', 'Use My Current Location (GPS)');
+        setGpsStatus('GPS requires HTTPS — please select your current stop manually below.', 'warn');
+        if (!isAuto) refreshEta();
         return;
       }
       setGpsButtonState('idle', 'Finding your GPS location...');
+      setGpsStatus('Requesting your live GPS location...', 'muted');
 
       const onSuccess = (pos) => {
         const lat = pos.coords.latitude;
@@ -842,19 +881,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         document.getElementById('traveler_lat').value = lat.toFixed(6);
         document.getElementById('traveler_lng').value = lng.toFixed(6);
         setGpsButtonState('active', 'GPS Location Active (Tap to Refresh)');
+        setGpsStatus('Using your live GPS location. You can still pick a different stop manually below if needed.', 'green');
         computeLocalGpsEta(lat, lng);
         refreshEta();
       };
 
       const onFinalError = (err) => {
-        setGpsButtonState('idle', 'Use My Current Location (GPS)');
+        setGpsButtonState('idle', 'Try GPS Location Again');
         if (err && err.code === 1) {
-          alert('Location permission was denied. Please allow location access in your browser settings or choose your stop above.');
+          setGpsStatus('GPS permission was denied — please choose your current stop manually below (or allow location and tap GPS again).', 'warn');
         } else if (err && err.code === 3) {
-          alert('GPS timed out while finding your position. Please try again or choose your stop above.');
+          setGpsStatus('GPS timed out — please choose your current stop manually below, or tap GPS to retry.', 'warn');
         } else {
-          alert('Could not determine your GPS location right now. Please choose your stop above.');
+          setGpsStatus('Could not detect GPS location right now — please choose your current stop manually below.', 'warn');
         }
+        refreshEta();
       };
 
       navigator.geolocation.getCurrentPosition(
@@ -924,11 +965,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       } catch (e) {}
     }
 
-    async function updateQty(menuItemId, newQty) {
+    async function updateQty(cartKey, newQty) {
       const res = await fetch('api/cart.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'update', menu_item_id: menuItemId, qty: newQty })
+        body: JSON.stringify({ action: 'update', cart_key: cartKey, menu_item_id: cartKey, qty: newQty })
       });
       try {
         const data = await res.json();
@@ -941,6 +982,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
     }
 
     refreshEta();
+    if (document.getElementById('gpsBtn')) {
+      useLiveLocation(true);
+    }
   </script>
 </body>
 </html>

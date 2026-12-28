@@ -1,6 +1,6 @@
 <?php
 /**
- * Pricing Module — busNstay cart fees.
+ * Pricing Module — BusNstay cart fees.
  *
  * Delivery fee  : based ONLY on the number of FOOD items in the cart
  *                 (drinks and extras never change it).

@@ -17,7 +17,7 @@ try {
     // fallback default
 }
 
-$pageTitle = 'busNstay | Agents Guide';
+$pageTitle = 'BusNstay | Agents Guide';
 $active = 'agent_guide';
 require __DIR__ . '/includes/layout_top.php';
 ?>
@@ -176,7 +176,7 @@ require __DIR__ . '/includes/layout_top.php';
 <div class="guide-header">
   <div>
     <h1>Agents Operations &amp; App Guide</h1>
-    <p>How Stop Delivery Agents are onboarded, dispatched in round-robin circles, and handle orders in the busNstay Agent App.</p>
+    <p>How Stop Delivery Agents are onboarded, dispatched in round-robin circles, and handle orders in the BusNstay Agent App.</p>
   </div>
   <div class="guide-actions">
     <?php if (!admin_is_agent()): ?>
@@ -192,7 +192,7 @@ require __DIR__ . '/includes/layout_top.php';
   <h2><span class="guide-num">1</span> How Stop-Linked Round-Robin Dispatch Works</h2>
   <ul class="guide-list">
     <li>Every delivery agent is linked to a specific <strong>Bus Stop</strong> (e.g., <em>Monze</em>, <em>Choma</em>, <em>Mazabuka</em>) and receives a per-stop <strong>Agent Number</strong> (<code>#1</code>, <code>#2</code>, <code>#3</code>, &hellip;).</li>
-    <li>Each agent gets a unique <strong>4&ndash;8 digit Personal Key (Employee PIN)</strong> used to sign in to the <strong>busNstay Agent App</strong> and to approve customer payments.</li>
+    <li>Each agent gets a unique <strong>4&ndash;8 digit Personal Key (Employee PIN)</strong> used to sign in to the <strong>BusNstay Agent App</strong> and to approve customer payments.</li>
     <li>When an order is approved, the system automatically assigns it to the next <strong>On-Duty</strong> agent at that stop using strict lowest-number round-robin:
       <ul>
         <li>In each circle, every on-duty agent at that stop handles <strong>1 checkout</strong> (<code>0/1 &rarr; 1/1</code>), starting from <code>#1</code>, then <code>#2</code>, then <code>#3</code>.</li>
@@ -245,7 +245,7 @@ require __DIR__ . '/includes/layout_top.php';
 
 <!-- 4. Agent App Workflow -->
 <section class="guide-card">
-  <h2><span class="guide-num">4</span> Using the busNstay Agent App (Step-by-Step)</h2>
+  <h2><span class="guide-num">4</span> Using the BusNstay Agent App (Step-by-Step)</h2>
   <div class="guide-grid" style="margin-top:10px;margin-bottom:0;">
     <div>
       <h3>1. Sign In &amp; Navigation</h3>

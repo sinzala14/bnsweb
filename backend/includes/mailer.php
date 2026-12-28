@@ -7,7 +7,7 @@
 function send_resend_email(string $to, string $subject, string $html, string $text = ''): array {
     $apiKey = defined('RESEND_API_KEY') ? RESEND_API_KEY : (getenv('RESEND_API_KEY') ?: '');
     $fromEmail = defined('MAIL_FROM_EMAIL') ? MAIL_FROM_EMAIL : (getenv('MAIL_FROM_EMAIL') ?: 'no-reply@boigrify.store');
-    $fromName  = defined('MAIL_FROM_NAME') ? MAIL_FROM_NAME : (getenv('MAIL_FROM_NAME') ?: 'busNstay');
+    $fromName  = defined('MAIL_FROM_NAME') ? MAIL_FROM_NAME : (getenv('MAIL_FROM_NAME') ?: 'BusNstay');
 
     if ($apiKey === '' || str_starts_with($apiKey, 'YOUR_')) {
         return ['ok' => false, 'error' => 'RESEND_API_KEY is not configured in backend/.env'];
@@ -65,7 +65,7 @@ function build_busnstay_code_email_html(string $title, string $subtitle, string 
 <body style="margin:0;padding:24px;background:#F6F8FC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0F172A;">
   <div style="max-width:460px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
     <div style="background:#0B2545;padding:20px 24px;text-align:center;">
-      <span style="font-size:24px;font-weight:700;color:#FFFFFF;letter-spacing:-0.02em;">bus<span style="color:#F97316;">N</span>stay</span>
+      <span style="font-size:24px;font-weight:700;color:#FFFFFF;letter-spacing:-0.02em;">Bus<span style="color:#F97316;">N</span>stay</span>
     </div>
     <div style="padding:26px 24px;text-align:center;">
       <h2 style="margin:0 0 8px;font-size:20px;color:#0B2545;">{$safeTitle}</h2>
@@ -98,23 +98,23 @@ function create_and_send_email_code(PDO $pdo, string $userId, string $email, str
     )->execute([$userId, $cleanEmail, $purpose, $code]);
 
     if ($purpose === 'reset_password') {
-        $subject = 'busNstay Password Reset Code: ' . $code;
+        $subject = 'BusNstay Password Reset Code: ' . $code;
         $html = build_busnstay_code_email_html(
             'Reset Your Password',
-            "Hi {$fullName}, use this code to reset your busNstay password:",
+            "Hi {$fullName}, use this code to reset your BusNstay password:",
             $code,
             'This code expires in 15 minutes. If you did not request a reset, ignore this email.'
         );
-        $text = "Hi {$fullName},\n\nYour busNstay password reset code is: {$code}\n\nThis code expires in 15 minutes.";
+        $text = "Hi {$fullName},\n\nYour BusNstay password reset code is: {$code}\n\nThis code expires in 15 minutes.";
     } else {
-        $subject = 'busNstay Verification Code: ' . $code;
+        $subject = 'BusNstay Verification Code: ' . $code;
         $html = build_busnstay_code_email_html(
             'Verify Your Email',
-            "Welcome {$fullName}! Enter this 6-digit code to finish creating your busNstay account:",
+            "Welcome {$fullName}! Enter this 6-digit code to finish creating your BusNstay account:",
             $code,
             'This code expires in 15 minutes.'
         );
-        $text = "Welcome {$fullName}!\n\nYour busNstay email verification code is: {$code}\n\nThis code expires in 15 minutes.";
+        $text = "Welcome {$fullName}!\n\nYour BusNstay email verification code is: {$code}\n\nThis code expires in 15 minutes.";
     }
 
     $sent = send_resend_email($cleanEmail, $subject, $html, $text);
@@ -182,14 +182,14 @@ function send_agent_approval_code_email(
         $itemsText[] = "- {$qty}x {$it['item_name']} ({$line})";
     }
 
-    $subject = "busNstay Approval Code {$approvalCode} — Order {$orderRef} ({$totalFmt})";
+    $subject = "BusNstay Approval Code {$approvalCode} — Order {$orderRef} ({$totalFmt})";
     $html = <<<HTML
 <!DOCTYPE html>
 <html>
 <body style="margin:0;padding:24px;background:#F2F5FA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0F172A;">
   <div style="max-width:500px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
     <div style="background:#0B2545;padding:18px 24px;text-align:center;">
-      <span style="font-size:24px;font-weight:700;color:#FFFFFF;">bus<span style="color:#F97316;">N</span>stay</span>
+      <span style="font-size:24px;font-weight:700;color:#FFFFFF;">Bus<span style="color:#F97316;">N</span>stay</span>
       <div style="font-size:11px;color:#93C5FD;text-transform:uppercase;letter-spacing:0.12em;margin-top:2px;">Agent Approval Code</div>
     </div>
     <div style="padding:24px;">
@@ -217,7 +217,7 @@ function send_agent_approval_code_email(
 </html>
 HTML;
 
-    $text = "busNstay Agent Approval Code\n"
+    $text = "BusNstay Agent Approval Code\n"
           . "Order: {$orderRef}\n"
           . "Approval Code: {$approvalCode}\n"
           . "Amount to Verify: {$totalFmt}\n"

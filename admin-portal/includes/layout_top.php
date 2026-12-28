@@ -17,7 +17,7 @@ if (isset($pdo) && $pdo instanceof PDO && !admin_is_agent()) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title><?= htmlspecialchars($pageTitle ?? 'busNstay | Admin') ?></title>
+<title><?= htmlspecialchars($pageTitle ?? 'BusNstay | Admin') ?></title>
 <link rel="icon" type="image/jpeg" href="../order-web/assets/img/busnstay-logo.jpg">
 <link rel="stylesheet" href="assets/css/style.css?v=4">
 </head>
@@ -26,7 +26,7 @@ if (isset($pdo) && $pdo instanceof PDO && !admin_is_agent()) {
   <aside class="sidebar">
     <div class="sidebar-top">
       <a href="<?= admin_is_agent() ? 'approve_order.php' : 'dashboard.php' ?>" class="brand">
-        <span class="brand-name">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-name">Bus<span class="brand-n">N</span>stay</span>
         <span class="brand-role"><?= admin_is_agent() ? 'Agent Portal' : 'Admin Console' ?></span>
       </a>
       <a href="logout.php" class="logout-link mobile-logout">Log out</a>

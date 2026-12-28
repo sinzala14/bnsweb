@@ -26,10 +26,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $emailNote = '';
             if (!empty($rest['owner_email']) && filter_var($rest['owner_email'], FILTER_VALIDATE_EMAIL)) {
-                $subject = "Approved! Your busNstay Restaurant Login Code ({$code})";
+                $subject = "Approved! Your BusNstay Restaurant Login Code ({$code})";
                 $html = build_busnstay_code_email_html(
                     "Welcome {$rest['name']}!",
-                    "Your restaurant has been approved on busNstay! Open the Restaurant App and sign in with your Restaurant Code:",
+                    "Your restaurant has been approved on BusNstay! Open the Restaurant App and sign in with your Restaurant Code:",
                     $code,
                     "App download link: {$appDownloadUrl}"
                 );
@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $emailNote = $sent['ok'] ? " Approval email + code sent to {$rest['owner_email']}." : ' (Email warning: ' . ($sent['error'] ?? '') . ')';
             }
 
-            $shareMsg = "Congratulations {$rest['name']}! Your busNstay restaurant is APPROVED.\n\n"
+            $shareMsg = "Congratulations {$rest['name']}! Your BusNstay restaurant is APPROVED.\n\n"
                       . "1. Download the Restaurant App:\n{$appDownloadUrl}\n\n"
                       . "2. Sign in using your Restaurant Code:\n*{$code}*";
             $waDigits = preg_replace('/\D+/', '', (string) ($rest['owner_phone'] ?? ''));

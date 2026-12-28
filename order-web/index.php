@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Home (Storefronts Discovery).
+ * BusNstay Ordering Web — Home (Storefronts Discovery).
  * Inspired by iOS Liquid Glass + Android Material 3 Expressive.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
@@ -44,8 +44,11 @@ $restaurants = $restStmt->fetchAll();
 
 // When searching, also surface matching meals/drinks for instant ordering
 $searchItems = [];
+$searchItemsMap = [];
 if ($search !== '') {
-    $mSql = "SELECT m.id, m.restaurant_id, m.name, m.price, m.category, m.image_url,
+    ensure_menu_options_schema($pdo);
+    $mSql = "SELECT m.id, m.restaurant_id, m.name, m.description, m.price, m.category, m.image_url,
+                    m.size_options, m.addon_options,
                     r.name AS restaurant_name, s.name AS stop_name
              FROM menu_items m
              JOIN restaurants r ON r.id = m.restaurant_id
@@ -64,6 +67,16 @@ if ($search !== '') {
     $mStmt = $pdo->prepare($mSql);
     $mStmt->execute($mParams);
     $searchItems = $mStmt->fetchAll();
+    foreach ($searchItems as $si) {
+        $searchItemsMap[$si['id']] = [
+            'id'          => $si['id'],
+            'name'        => $si['name'],
+            'description' => $si['description'] ?? '',
+            'price'       => (float) $si['price'],
+            'sizes'       => parse_menu_option_list($si['size_options'] ?? []),
+            'addons'      => parse_menu_option_list($si['addon_options'] ?? []),
+        ];
+    }
 }
 
 $cart = cart_summary();
@@ -77,7 +90,7 @@ $activeTab = 'home';
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay | Orders</title>
+  <title>BusNstay | Orders</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=16">
 </head>
@@ -85,7 +98,7 @@ $activeTab = 'home';
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="index.php" class="brand-stack">
-        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-wordmark">Bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Orders</span>
       </a>
       <div class="nav-actions">
@@ -262,8 +275,9 @@ $activeTab = 'home';
               <h3><?= h($item['name']) ?></h3>
               <div class="subtle" style="margin-bottom:8px;text-transform:capitalize;"><?= h($item['restaurant_name']) ?> &middot; <?= h($item['stop_name']) ?></div>
               <div class="menu-footer">
-                <span class="price">K<?= number_format((float) $item['price'], 2) ?></span>
-                <button type="button" class="btn-add" aria-label="Add <?= h($item['name']) ?>" onclick="addToCart('<?= h($item['id']) ?>', '<?= h($item['name']) ?>')">
+                <?php $siSizes = $searchItemsMap[$item['id']]['sizes'] ?? []; ?>
+                <span class="price"><?= $siSizes ? '<span style="font-size:11px;font-weight:600;color:var(--muted);">From </span>' : '' ?>K<?= number_format(menu_item_starting_price($item), 2) ?></span>
+                <button type="button" class="btn-add" aria-label="Add <?= h($item['name']) ?>" onclick="handleAddClick('<?= h($item['id']) ?>', '<?= h($item['name']) ?>')">
                   <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
               </div>
@@ -300,6 +314,7 @@ $activeTab = 'home';
   <?php require __DIR__ . '/includes/bottom_nav.php'; ?>
 
   <div class="toast" id="toast"></div>
+  <?php require __DIR__ . '/includes/customize_modal.php'; ?>
 
   <script>
     function toggleSearch() {
@@ -334,16 +349,27 @@ $activeTab = 'home';
       }
     }
 
-    async function addToCart(menuItemId, itemName, forceSwitch = false) {
+    window.MENU_ITEMS_MAP = <?= json_encode($searchItemsMap) ?>;
+
+    async function addToCart(menuItemId, itemName, forceSwitch = false, opts = {}) {
+      const payload = {
+        action: 'add',
+        menu_item_id: menuItemId,
+        qty: opts.qty || 1,
+        force_switch: forceSwitch,
+      };
+      if (opts.selected_size) payload.selected_size = opts.selected_size;
+      if (opts.selected_addons && opts.selected_addons.length) payload.selected_addons = opts.selected_addons;
+
       const res = await fetch('api/cart.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'add', menu_item_id: menuItemId, qty: 1, force_switch: forceSwitch })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (data.conflict) {
         if (confirm(data.error)) {
-          return addToCart(menuItemId, itemName, true);
+          return addToCart(menuItemId, itemName, true, opts);
         }
         return;
       }

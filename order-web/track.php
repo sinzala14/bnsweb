@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Mobile-First Live Order Tracker & Cross-Device My Orders.
+ * BusNstay Ordering Web — Mobile-First Live Order Tracker & Cross-Device My Orders.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/../backend/includes/agent_dispatch.php';
@@ -77,7 +77,7 @@ $orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay | Track</title>
+  <title>BusNstay | Track</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=16">
 </head>
@@ -85,7 +85,7 @@ $orderRef = $order ? '#' . strtoupper(substr($order['id'], 0, 8)) : '';
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="orders.php" class="brand-stack">
-        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-wordmark">Bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Track</span>
       </a>
       <div class="nav-actions">

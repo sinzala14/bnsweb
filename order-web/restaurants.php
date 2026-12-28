@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Restaurants Directory by Bus Stop.
+ * BusNstay Ordering Web — Restaurants Directory by Bus Stop.
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 
@@ -55,7 +55,7 @@ $activeTab = 'restaurants';
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay | Restaurants</title>
+  <title>BusNstay | Restaurants</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=16">
 </head>
@@ -63,7 +63,7 @@ $activeTab = 'restaurants';
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="index.php" class="brand-stack">
-        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-wordmark">Bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Restaurants</span>
       </a>
       <div class="nav-actions">

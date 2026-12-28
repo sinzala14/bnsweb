@@ -322,14 +322,14 @@ if (!$isLoggedIn):
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay - Approve Order</title>
+  <title>BusNstay - Approve Order</title>
   <link rel="stylesheet" href="../order-web/assets/css/style.css?v=6">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand-stack">
-        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-wordmark">Bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">Order Approval</span>
       </div>
       <a href="index.php" class="icon-btn">Admin Login</a>

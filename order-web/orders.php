@@ -1,6 +1,6 @@
 <?php
 /**
- * busNstay Ordering Web — Orders Hub (All, Pending, Delivered & Payment History).
+ * BusNstay Ordering Web — Orders Hub (All, Pending, Delivered & Payment History).
  */
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/../backend/includes/agent_dispatch.php';
@@ -129,7 +129,7 @@ $activeTab = 'orders';
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>busNstay | Orders</title>
+  <title>BusNstay | Orders</title>
   <link rel="icon" type="image/jpeg" href="assets/img/busnstay-logo.jpg">
   <link rel="stylesheet" href="assets/css/style.css?v=16">
 </head>
@@ -137,7 +137,7 @@ $activeTab = 'orders';
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="index.php" class="brand-stack">
-        <span class="brand-wordmark">bus<span class="brand-n">N</span>stay</span>
+        <span class="brand-wordmark">Bus<span class="brand-n">N</span>stay</span>
         <span class="brand-sub">My Orders</span>
       </a>
       <div class="nav-actions">

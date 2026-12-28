@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="login-page">
   <div class="login-card">
-    <div class="brand-name" style="color:#0B2545;font-size:26px;margin-bottom:4px;">bus<span style="color:#F97316;">N</span>stay</div>
+    <div class="brand-name" style="color:#0B2545;font-size:26px;margin-bottom:4px;">Bus<span style="color:#F97316;">N</span>stay</div>
     <h1 style="margin:8px 0 4px;font-size:20px;">BusNstay | Admin</h1>
     <p class="subtle" style="margin-bottom:24px;">Sign in to manage vendors, routes, and orders.</p>
     <?php if ($error): ?><div class="error-msg"><?= htmlspecialchars($error) ?></div><?php endif; ?>
