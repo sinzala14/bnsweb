@@ -507,14 +507,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
               <div class="form-row">
                 <label for="origin_stop_id">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
-                  Your Current Location (GPS or Manual Stop) *
+                  Your Current Location (Automatic GPS) *
                 </label>
-                <button type="button" id="gpsBtn" class="btn btn-outline btn-sm" onclick="useLiveLocation(false)" style="width:100%;margin-bottom:8px;color:var(--blue);border-color:rgba(37,99,235,0.28);background:var(--blue-soft);">
+                <button type="button" id="gpsBtn" class="btn btn-outline btn-sm" onclick="useLiveLocation(false)" style="width:100%;margin-bottom:6px;color:var(--blue);border-color:rgba(37,99,235,0.28);background:var(--blue-soft);">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-                  <span id="gpsBtnLabel">Use My Current Location (GPS)</span>
+                  <span id="gpsBtnLabel">Detecting your GPS location...</span>
                 </button>
-                <div id="gpsStatusNote" class="subtle" style="font-size:12px;margin-bottom:8px;display:none;"></div>
-                <div id="manualStopWrap">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <div id="gpsStatusNote" class="subtle" style="font-size:12px;display:none;"></div>
+                  <button type="button" id="showManualStopBtn" onclick="openManualStopPicker()" style="background:none;border:none;padding:0;color:var(--blue);font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;display:none;">
+                    Select stop manually
+                  </button>
+                </div>
+                <div id="manualStopWrap" style="display:none;margin-top:4px;">
                   <select id="origin_stop_id" name="origin_stop_id" onchange="clearGpsAndEstimate()">
                     <?php foreach ($allStops as $s): ?>
                       <option value="<?= h($s['id']) ?>" <?= ($_POST['origin_stop_id'] ?? $defaultOriginStopId) === $s['id'] ? 'selected' : '' ?>>
@@ -849,51 +854,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       note.style.fontWeight = tone === 'muted' ? '500' : '600';
     }
 
+    function setManualStopVisible(visible) {
+      const wrap = document.getElementById('manualStopWrap');
+      const toggleBtn = document.getElementById('showManualStopBtn');
+      if (wrap) wrap.style.display = visible ? 'block' : 'none';
+      if (toggleBtn) toggleBtn.style.display = visible ? 'none' : 'inline-block';
+    }
+
+    function openManualStopPicker() {
+      setManualStopVisible(true);
+      clearGpsAndEstimate();
+      document.getElementById('origin_stop_id')?.focus();
+    }
+
     function clearGpsAndEstimate() {
       const lat = document.getElementById('traveler_lat');
       const lng = document.getElementById('traveler_lng');
       if (lat) lat.value = '';
       if (lng) lng.value = '';
+      setManualStopVisible(true);
       setGpsButtonState('idle', 'Use My Current Location (GPS)');
-      setGpsStatus('Using manual stop selection. Tap GPS above anytime to switch back to live location.', 'muted');
+      setGpsStatus('Using manual stop selection. Tap GPS above anytime to switch back.', 'muted');
       refreshEta();
     }
 
     function useLiveLocation(isAuto = false) {
       if (!navigator.geolocation) {
+        setManualStopVisible(true);
         setGpsButtonState('idle', 'Use My Current Location (GPS)');
-        setGpsStatus('GPS is not supported on this browser — please select your current stop manually below.', 'warn');
-        if (!isAuto) refreshEta();
+        setGpsStatus('GPS is not supported on this browser — choose your current stop below.', 'warn');
+        refreshEta();
         return;
       }
       if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        setManualStopVisible(true);
         setGpsButtonState('idle', 'Use My Current Location (GPS)');
-        setGpsStatus('GPS requires HTTPS — please select your current stop manually below.', 'warn');
-        if (!isAuto) refreshEta();
+        setGpsStatus('GPS requires HTTPS — choose your current stop below.', 'warn');
+        refreshEta();
         return;
       }
+      setManualStopVisible(false);
       setGpsButtonState('idle', 'Finding your GPS location...');
-      setGpsStatus('Requesting your live GPS location...', 'muted');
+      setGpsStatus('Requesting GPS permission and location...', 'muted');
 
       const onSuccess = (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         document.getElementById('traveler_lat').value = lat.toFixed(6);
         document.getElementById('traveler_lng').value = lng.toFixed(6);
-        setGpsButtonState('active', 'GPS Location Active (Tap to Refresh)');
-        setGpsStatus('Using your live GPS location. You can still pick a different stop manually below if needed.', 'green');
+        setManualStopVisible(false);
+        setGpsButtonState('active', 'Live GPS Active (Tap to Refresh)');
+        setGpsStatus('Tracking your live GPS location.', 'green');
         computeLocalGpsEta(lat, lng);
         refreshEta();
       };
 
       const onFinalError = (err) => {
+        setManualStopVisible(true);
         setGpsButtonState('idle', 'Try GPS Location Again');
         if (err && err.code === 1) {
-          setGpsStatus('GPS permission was denied — please choose your current stop manually below (or allow location and tap GPS again).', 'warn');
+          setGpsStatus('GPS permission was denied — select your current stop below, or allow location and tap GPS again.', 'warn');
         } else if (err && err.code === 3) {
-          setGpsStatus('GPS timed out — please choose your current stop manually below, or tap GPS to retry.', 'warn');
+          setGpsStatus('GPS could not get a fix in time — select your current stop below, or tap GPS to retry.', 'warn');
         } else {
-          setGpsStatus('Could not detect GPS location right now — please choose your current stop manually below.', 'warn');
+          setGpsStatus('GPS could not detect your location — select your current stop below.', 'warn');
         }
         refreshEta();
       };
