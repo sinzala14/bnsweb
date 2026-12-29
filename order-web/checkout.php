@@ -519,13 +519,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                     <span id="gpsNextStopBadge" style="background:#FFFFFF;border:1px solid rgba(37,99,235,0.2);color:var(--blue-dark);padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;"></span>
                   </div>
                 </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                  <div id="gpsStatusNote" class="subtle" style="font-size:12px;">Tap the button above for accurate GPS distance from your exact town.</div>
-                  <button type="button" id="showManualStopBtn" onclick="openManualStopPicker()" style="background:none;border:none;padding:0;color:var(--blue);font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">
-                    Select stop manually
-                  </button>
-                </div>
-                <div id="manualStopWrap" style="display:none;margin-top:4px;">
+                <div id="gpsStatusNote" class="subtle" style="font-size:12px;margin-bottom:6px;">Tap the button above for accurate GPS distance from your exact town.</div>
+                <div id="manualStopWrap" style="display:none;margin-top:8px;padding:10px 12px;background:#FFFBEB;border:1.5px solid #F59E0B;border-radius:12px;">
+                  <div style="font-size:12px;font-weight:700;color:#92400E;margin-bottom:6px;">Select your current stop manually:</div>
                   <select id="origin_stop_id" name="origin_stop_id" onchange="clearGpsAndEstimate()">
                     <?php foreach ($allStops as $s): ?>
                       <option value="<?= h($s['id']) ?>" <?= ($_POST['origin_stop_id'] ?? $defaultOriginStopId) === $s['id'] ? 'selected' : '' ?>>
@@ -918,15 +914,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
 
     function setManualStopVisible(visible) {
       const wrap = document.getElementById('manualStopWrap');
-      const toggleBtn = document.getElementById('showManualStopBtn');
       if (wrap) wrap.style.display = visible ? 'block' : 'none';
-      if (toggleBtn) toggleBtn.style.display = visible ? 'none' : 'inline-block';
-    }
-
-    function openManualStopPicker() {
-      setManualStopVisible(true);
-      clearGpsAndEstimate();
-      document.getElementById('origin_stop_id')?.focus();
+      if (visible) {
+        const locCard = document.getElementById('gpsLocationCard');
+        if (locCard) locCard.style.display = 'none';
+      }
     }
 
     function clearGpsAndEstimate() {
