@@ -115,13 +115,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->prepare('UPDATE menu_items SET is_featured = NOT is_featured WHERE id = ?')
             ->execute([$_POST['item_id']]);
         $message = 'Featured status updated.';
+    } elseif ($form === 'copy_menu_from_branch') {
+        $targetId = trim($_POST['restaurant_id'] ?? '');
+        $sourceId = trim($_POST['source_restaurant_id'] ?? '');
+        if ($targetId !== '' && $sourceId !== '' && $targetId !== $sourceId) {
+            $copyStmt = $pdo->prepare(
+                "INSERT INTO menu_items (restaurant_id, name, description, price, category, is_featured, is_available, approval_status, image_url, size_options, addon_options)
+                 SELECT ?, src.name, src.description, src.price, src.category, src.is_featured, src.is_available, 'approved', src.image_url, src.size_options, src.addon_options
+                 FROM menu_items src
+                 WHERE src.restaurant_id = ?
+                   AND src.approval_status = 'approved'
+                   AND NOT EXISTS (
+                     SELECT 1 FROM menu_items dst
+                     WHERE dst.restaurant_id = ? AND LOWER(dst.name) = LOWER(src.name)
+                   )"
+            );
+            $copyStmt->execute([$targetId, $sourceId, $targetId]);
+            $cnt = $copyStmt->rowCount();
+            $message = $cnt > 0
+                ? "Copied {$cnt} menu item(s) from the selected branch."
+                : 'No new items to copy (all items already exist on this branch).';
+        }
     } elseif ($form === 'delete_item') {
         $pdo->prepare('DELETE FROM menu_items WHERE id = ?')->execute([$_POST['item_id']]);
         $message = 'Item deleted.';
     }
 }
 
-$restaurants = $pdo->query('SELECT id, name FROM restaurants ORDER BY name')->fetchAll();
+$restaurants = $pdo->query(
+    "SELECT r.id, r.name, s.name AS stop_name,
+            (SELECT COUNT(*) FROM menu_items m WHERE m.restaurant_id = r.id AND m.approval_status = 'approved') AS menu_count
+     FROM restaurants r JOIN stops s ON s.id = r.stop_id ORDER BY r.name, s.name"
+)->fetchAll();
 $selectedRestaurantId = $_GET['restaurant_id'] ?? $_POST['restaurant_id'] ?? ($restaurants[0]['id'] ?? null);
 
 $items = [];
@@ -145,16 +170,34 @@ include __DIR__ . '/includes/layout_top.php';
 <?php else: ?>
 
 <div class="card">
-  <form method="get" style="display:flex;gap:10px;align-items:flex-end;">
-    <div class="form-row" style="margin:0;flex:1;">
-      <label>Restaurant</label>
-      <select name="restaurant_id" onchange="this.form.submit()">
-        <?php foreach ($restaurants as $r): ?>
-          <option value="<?= $r['id'] ?>" <?= $r['id'] === $selectedRestaurantId ? 'selected' : '' ?>><?= htmlspecialchars($r['name']) ?></option>
-        <?php endforeach; ?>
-      </select>
-    </div>
-  </form>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:end;">
+    <form method="get" style="display:flex;gap:10px;align-items:flex-end;">
+      <div class="form-row" style="margin:0;flex:1;">
+        <label>Restaurant</label>
+        <select name="restaurant_id" onchange="this.form.submit()">
+          <?php foreach ($restaurants as $r): ?>
+            <option value="<?= $r['id'] ?>" <?= $r['id'] === $selectedRestaurantId ? 'selected' : '' ?>><?= htmlspecialchars($r['name'] . ' — ' . $r['stop_name'] . ' (' . (int) $r['menu_count'] . ')') ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    </form>
+    <form method="post" style="display:flex;gap:8px;align-items:flex-end;" onsubmit="return confirm('Copy all missing menu items from the selected branch into this restaurant?');">
+      <input type="hidden" name="form" value="copy_menu_from_branch">
+      <input type="hidden" name="restaurant_id" value="<?= htmlspecialchars($selectedRestaurantId) ?>">
+      <div class="form-row" style="margin:0;flex:1;">
+        <label>Copy Existing Menu From Another Branch</label>
+        <select name="source_restaurant_id" required>
+          <option value="">Choose branch...</option>
+          <?php foreach ($restaurants as $r): ?>
+            <?php if ($r['id'] !== $selectedRestaurantId && (int) $r['menu_count'] > 0): ?>
+              <option value="<?= $r['id'] ?>"><?= htmlspecialchars($r['name'] . ' — ' . $r['stop_name'] . ' (' . (int) $r['menu_count'] . ' items)') ?></option>
+            <?php endif; ?>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-outline">Copy Menu</button>
+    </form>
+  </div>
 </div>
 
 <div class="card">

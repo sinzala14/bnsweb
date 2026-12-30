@@ -194,7 +194,14 @@ $pageTitle = 'Orders — BusNstay | Admin';
 $active = 'orders';
 include __DIR__ . '/includes/layout_top.php';
 ?>
-<div class="page-header"><h1>Orders</h1></div>
+<div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+  <div><h1>Orders</h1></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="orders_print.php?period=daily<?= $restaurantFilter ? '&restaurant_id=' . rawurlencode($restaurantFilter) : '' ?>" target="_blank" class="btn btn-outline btn-sm">Print Daily</a>
+    <a href="orders_print.php?period=weekly<?= $restaurantFilter ? '&restaurant_id=' . rawurlencode($restaurantFilter) : '' ?>" target="_blank" class="btn btn-outline btn-sm">Print Weekly</a>
+    <a href="orders_print.php?period=monthly<?= $restaurantFilter ? '&restaurant_id=' . rawurlencode($restaurantFilter) : '' ?>" target="_blank" class="btn btn-sm">Print Monthly</a>
+  </div>
+</div>
 <p class="subtle" style="margin-bottom:20px;">
   Manage all incoming orders — view assigned Stop Agents, track kitchen &amp; delivery outcomes, and review any failed deliveries or customer meal complaints.
 </p>

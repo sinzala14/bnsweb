@@ -119,6 +119,18 @@ $isApproved = ($lead['status'] !== 'placed' && $lead['payment_status'] === 'held
         </button>
       </div>
 
+      <?php if (!$isApproved): ?>
+        <div style="background:#FFF7ED;border:2px solid #F97316;border-radius:14px;padding:14px 16px;margin:14px 0 12px;text-align:left;">
+          <div style="display:flex;align-items:center;gap:8px;color:#C2410C;font-weight:800;font-size:14px;margin-bottom:4px;">
+            <svg class="ico ico-sm" style="color:#EA580C;flex-shrink:0;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+            Final Step: Send Your Order on WhatsApp
+          </div>
+          <p style="margin:0;font-size:13.5px;line-height:1.45;color:#7C2D12;">
+            Please click <strong>Send Order on WhatsApp</strong> below to finish your order and get in touch with our BusNstay agent for payment and confirmation.
+          </p>
+        </div>
+      <?php endif; ?>
+
       <?php if (($order['payment_channel'] ?? '') !== 'whatsapp'): ?>
         <div class="info-box orange">
           <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></svg>
@@ -126,10 +138,10 @@ $isApproved = ($lead['status'] !== 'placed' && $lead['payment_status'] === 'held
         </div>
       <?php endif; ?>
 
-      <div style="display:grid;gap:10px;margin:14px 0 18px;">
-        <a href="<?= h($waUrl) ?>" target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%;font-size:15px;">
+      <div style="display:grid;gap:10px;margin:12px 0 18px;">
+        <a href="<?= h($waUrl) ?>" target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%;font-size:15.5px;padding:14px 16px;box-shadow:0 8px 20px rgba(22,163,74,0.28);">
           <svg class="ico" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20l1.2-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
-          Send on WhatsApp (<?= h(WHATSAPP_ORDER_NUMBER) ?>)
+          Send Order on WhatsApp (<?= h(WHATSAPP_ORDER_NUMBER) ?>)
         </a>
         <a href="track.php?order_id=<?= h($order['id']) ?>" class="btn btn-blue" style="width:100%;">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>

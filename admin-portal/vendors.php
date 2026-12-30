@@ -2,8 +2,10 @@
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/../backend/includes/mailer.php';
+require_once __DIR__ . '/../backend/includes/menu_options.php';
 admin_require_login();
 $pdo = admin_db();
+ensure_menu_options_schema($pdo);
 
 $storefrontDir = realpath(__DIR__ . '/..') . '/uploads/storefront';
 if (!is_dir($storefrontDir)) {
@@ -130,11 +132,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $logoError = null;
             $logoUrl = handle_storefront_upload('storefront_image', $storefrontDir, $logoError);
+            $copyFromId = trim($_POST['copy_menu_from'] ?? '');
+            if ($logoUrl === null && $copyFromId !== '') {
+                $srcLogoStmt = $pdo->prepare('SELECT logo_url FROM restaurants WHERE id = ?');
+                $srcLogoStmt->execute([$copyFromId]);
+                $logoUrl = $srcLogoStmt->fetchColumn() ?: null;
+            }
 
             $loginCode = generate_restaurant_code($pdo);
             $restStmt = $pdo->prepare(
                 "INSERT INTO restaurants (owner_user_id, name, description, stop_id, avg_prep_minutes, station_location, is_open, approval_status, login_code, logo_url)
-                 VALUES (?, ?, ?, ?, ?, ?, true, 'approved', ?, ?)"
+                 VALUES (?, ?, ?, ?, ?, ?, true, 'approved', ?, ?) RETURNING id"
             );
             $restStmt->execute([
                 $ownerId,
@@ -146,8 +154,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $loginCode,
                 $logoUrl,
             ]);
+            $newRestId = (string) $restStmt->fetchColumn();
+
+            $copiedCount = 0;
+            if ($copyFromId !== '' && $newRestId !== '') {
+                $copyStmt = $pdo->prepare(
+                    "INSERT INTO menu_items (restaurant_id, name, description, price, category, is_featured, is_available, approval_status, image_url, size_options, addon_options)
+                     SELECT ?, name, description, price, category, is_featured, is_available, 'approved', image_url, size_options, addon_options
+                     FROM menu_items
+                     WHERE restaurant_id = ? AND approval_status = 'approved'"
+                );
+                $copyStmt->execute([$newRestId, $copyFromId]);
+                $copiedCount = $copyStmt->rowCount();
+            }
+
             $pdo->commit();
-            $message = 'Storefront "' . trim($_POST['restaurant_name']) . '" added! Restaurant Login Code: ' . $loginCode;
+            $message = 'Storefront "' . trim($_POST['restaurant_name']) . '" added! Restaurant Login Code: ' . $loginCode
+                     . ($copiedCount > 0 ? " ({$copiedCount} menu items copied!)" : '');
             if ($logoError) {
                 $message .= ' (Photo warning: ' . $logoError . ')';
                 $messageIsError = true;
@@ -254,7 +277,8 @@ $appDownloadUrl = trim((string) ($pdo->query("SELECT value FROM system_settings 
 
 $vendors = $pdo->query(
     "SELECT r.id, r.name, r.description, r.logo_url, r.is_open, r.avg_prep_minutes, r.stop_id, r.approval_status, r.station_location, r.login_code,
-            s.name AS stop_name, u.id AS owner_id, u.full_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email, u.role AS owner_role, u.is_frozen
+            s.name AS stop_name, u.id AS owner_id, u.full_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email, u.role AS owner_role, u.is_frozen,
+            (SELECT COUNT(*) FROM menu_items m WHERE m.restaurant_id = r.id AND m.approval_status = 'approved') AS menu_count
      FROM restaurants r JOIN stops s ON s.id = r.stop_id JOIN users u ON u.id = r.owner_user_id ORDER BY r.name"
 )->fetchAll();
 $stops = $pdo->query('SELECT id, name FROM stops ORDER BY sequence_no, name')->fetchAll();
@@ -296,6 +320,17 @@ include __DIR__ . '/includes/layout_top.php';
       </div>
       <div class="form-row"><label>Avg prep time (min)</label><input type="number" name="avg_prep_minutes" value="15" min="1"></div>
       <div class="form-row"><label>Storefront Photo / Logo</label><input type="file" name="storefront_image" accept="image/png,image/jpeg,image/webp,image/gif"></div>
+      <div class="form-row">
+        <label>Copy Existing Menu (optional — e.g. Hungry Lion branch)</label>
+        <select name="copy_menu_from">
+          <option value="">Start with empty menu</option>
+          <?php foreach ($vendors as $ev): ?>
+            <?php if ((int) ($ev['menu_count'] ?? 0) > 0): ?>
+              <option value="<?= $ev['id'] ?>"><?= htmlspecialchars($ev['name'] . ' — ' . $ev['stop_name'] . ' (' . (int) $ev['menu_count'] . ' items)') ?></option>
+            <?php endif; ?>
+          <?php endforeach; ?>
+        </select>
+      </div>
       <div class="form-row"><label>Restaurant WhatsApp / Phone</label><input type="text" name="owner_phone" placeholder="+260977..."></div>
       <div class="form-row"><label>Restaurant Email (for Gmail invite)</label><input type="email" name="owner_email" placeholder="kitchen@restaurant.com"></div>
       <div class="form-row"><label>Contact Name</label><input type="text" name="owner_name" placeholder="Manager name"></div>

@@ -112,6 +112,8 @@ CREATE TABLE orders (
     estimated_arrival     TIMESTAMPTZ NOT NULL,
     eta_source            VARCHAR(20) DEFAULT 'distance_table',  -- 'gps' or 'distance_table'
     last_eta_update       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    eta_alert_40m_sent_at TIMESTAMPTZ,
+    eta_alert_10m_sent_at TIMESTAMPTZ,
     subtotal              NUMERIC(10,2),
     fee_type              VARCHAR(10) CHECK (fee_type IN ('pickup', 'delivery')),
     fee_amount            NUMERIC(10,2) NOT NULL DEFAULT 0,          -- delivery fee (by number of food items)

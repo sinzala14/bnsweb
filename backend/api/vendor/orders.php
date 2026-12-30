@@ -6,6 +6,7 @@
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/response.php';
 require_once __DIR__ . '/../../includes/auth.php';
+require_once __DIR__ . '/../../includes/eta_alerts.php';
 
 $claims = require_auth('vendor');
 $restaurantId = $_GET['restaurant_id'] ?? null;
@@ -13,6 +14,11 @@ $date = $_GET['date'] ?? date('Y-m-d');
 if (!$restaurantId) json_error('restaurant_id is required');
 
 $pdo = get_db();
+try {
+    dispatch_due_eta_alerts($pdo, false);
+} catch (Throwable $e) {
+    error_log('[ETA ALERTS VENDOR POLL] ' . $e->getMessage());
+}
 // Confirm the vendor owns this restaurant
 $owns = $pdo->prepare('SELECT id FROM restaurants WHERE id = ? AND owner_user_id = ?');
 $owns->execute([$restaurantId, $claims['sub']]);

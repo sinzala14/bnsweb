@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/response.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/agent_dispatch.php';
+require_once __DIR__ . '/../../includes/eta_alerts.php';
 
 $claims = require_auth('agent');
 $filter = strtolower(trim($_GET['filter'] ?? 'active'));
@@ -15,6 +16,11 @@ $date   = trim($_GET['date'] ?? date('Y-m-d'));
 
 $pdo = get_db();
 ensure_agent_dispatch_schema($pdo);
+try {
+    dispatch_due_eta_alerts($pdo, false);
+} catch (Throwable $e) {
+    error_log('[ETA ALERTS AGENT POLL] ' . $e->getMessage());
+}
 
 $sql =
     "SELECT o.id, o.checkout_group, o.status, o.delivery_status,
