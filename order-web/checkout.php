@@ -601,8 +601,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
               </div>
 
               <div class="payment-options">
-                <label class="pay-option whatsapp <?= ($_POST['checkout_type'] ?? 'whatsapp') === 'whatsapp' ? 'selected' : '' ?>" id="optWhatsapp" onclick="selectCheckout('whatsapp')">
-                  <input type="radio" name="checkout_type" value="whatsapp" <?= ($_POST['checkout_type'] ?? 'whatsapp') === 'whatsapp' ? 'checked' : '' ?>>
+                <label class="pay-option whatsapp selected" id="optWhatsapp" onclick="selectCheckout('whatsapp')">
+                  <input type="radio" name="checkout_type" value="whatsapp" checked>
                   <div class="pay-title">
                     <svg class="ico" style="color:var(--green);" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20l1.2-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
                     WhatsApp
@@ -610,8 +610,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                   <div class="pay-sub"><?= h(WHATSAPP_ORDER_NUMBER) ?></div>
                 </label>
 
-                <label class="pay-option <?= ($_POST['checkout_type'] ?? '') === 'mobile_money' ? 'selected' : '' ?>" id="optMomo" onclick="selectCheckout('mobile_money')">
-                  <input type="radio" name="checkout_type" value="mobile_money" <?= ($_POST['checkout_type'] ?? '') === 'mobile_money' ? 'checked' : '' ?>>
+                <label class="pay-option" id="optMomo" style="opacity:0.78;cursor:pointer;" onclick="event.preventDefault(); showMomoComingSoon();">
+                  <input type="radio" name="checkout_type" value="mobile_money" disabled>
                   <span style="position:absolute;top:8px;right:8px;background:var(--orange);color:#fff;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;padding:2px 7px;border-radius:999px;">Coming Soon</span>
                   <div class="pay-title">
                     <svg class="ico" style="color:var(--orange);" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></svg>
@@ -621,24 +621,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
                 </label>
               </div>
 
-              <div id="momoFields" style="display: <?= ($_POST['checkout_type'] ?? 'whatsapp') === 'mobile_money' ? 'block' : 'none' ?>;">
-                <div class="form-grid">
-                  <div class="form-row">
-                    <label for="momo_network">Network</label>
-                    <select id="momo_network" name="momo_network">
-                      <option value="mtn_momo" <?= ($_POST['momo_network'] ?? '') === 'mtn_momo' ? 'selected' : '' ?>>MTN MoMo</option>
-                      <option value="airtel_money" <?= ($_POST['momo_network'] ?? '') === 'airtel_money' ? 'selected' : '' ?>>Airtel Money</option>
-                    </select>
-                  </div>
-                  <div class="form-row">
-                    <label for="payment_phone">MoMo Number *</label>
-                    <input type="tel" id="payment_phone" name="payment_phone" placeholder="0966123456" value="<?= h($_POST['payment_phone'] ?? $user['phone']) ?>">
-                  </div>
-                </div>
-                <div class="info-box orange">
-                  <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
-                  <span>Pay <strong>K<?= number_format((float) $cart['grand_total'], 2) ?></strong> to <strong><?= h(ADMIN_MOMO_NUMBER) ?></strong></span>
-                </div>
+              <div id="momoComingSoonNotice" class="info-box orange" style="display:none;margin-bottom:14px;">
+                <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span><strong>Mobile Money is coming soon!</strong> For now, please use <strong>WhatsApp</strong> to place your order and pay through our agent.</span>
               </div>
 
               <button type="submit" id="placeOrderBtn" class="btn" style="width:100%;font-size:15px;" data-default-label="Place Order · K<?= number_format((float) $cart['grand_total'], 2) ?>">
@@ -873,12 +858,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       });
     }
 
+    function showMomoComingSoon() {
+      const notice = document.getElementById('momoComingSoonNotice');
+      if (notice) notice.style.display = 'flex';
+      selectCheckout('whatsapp');
+    }
+
     function selectCheckout(type) {
-      document.getElementById('optWhatsapp')?.classList.toggle('selected', type === 'whatsapp');
-      document.getElementById('optMomo')?.classList.toggle('selected', type === 'mobile_money');
-      const mf = document.getElementById('momoFields');
-      if (mf) mf.style.display = type === 'mobile_money' ? 'block' : 'none';
-      const r = document.querySelector('input[name="checkout_type"][value="' + type + '"]');
+      if (type === 'mobile_money') {
+        showMomoComingSoon();
+        return;
+      }
+      document.getElementById('optWhatsapp')?.classList.add('selected');
+      document.getElementById('optMomo')?.classList.remove('selected');
+      const r = document.querySelector('input[name="checkout_type"][value="whatsapp"]');
       if (r) r.checked = true;
     }
 
