@@ -69,12 +69,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         $originStopId = trim($_POST['origin_stop_id'] ?? '');
         $travelerLat  = isset($_POST['traveler_lat']) && is_numeric($_POST['traveler_lat']) ? (float) $_POST['traveler_lat'] : null;
         $travelerLng  = isset($_POST['traveler_lng']) && is_numeric($_POST['traveler_lng']) ? (float) $_POST['traveler_lng'] : null;
+        $locConfirmed = !empty($_POST['location_confirmed']) && $_POST['location_confirmed'] === '1';
         $notes        = trim($_POST['special_instructions'] ?? '');
         $checkoutType = $_POST['checkout_type'] ?? 'whatsapp';
         $momoNetwork  = $_POST['momo_network'] ?? 'mtn_momo';
         $paymentPhone = trim($_POST['payment_phone'] ?? '');
 
-        if ($busCompany === '' || $seatNumber === '' || $departureRaw === '') {
+        if ($travelerLat === null && $travelerLng === null && !$locConfirmed) {
+            $error = 'Please tap "Tap to Detect My Location (GPS)" first before placing your order.';
+        } elseif ($busCompany === '' || $seatNumber === '' || $departureRaw === '') {
             $error = 'Enter your bus name, seat number, and departure time.';
         } elseif ($checkoutType === 'mobile_money' && $paymentPhone === '') {
             $error = 'Enter your Mobile Money phone number.';
@@ -486,8 +489,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
             </div>
           <?php else: ?>
             <form method="post" class="card" id="checkoutForm">
-              <input type="hidden" id="traveler_lat" name="traveler_lat" value="">
-              <input type="hidden" id="traveler_lng" name="traveler_lng" value="">
+              <input type="hidden" id="traveler_lat" name="traveler_lat" value="<?= h($_POST['traveler_lat'] ?? '') ?>">
+              <input type="hidden" id="traveler_lng" name="traveler_lng" value="<?= h($_POST['traveler_lng'] ?? '') ?>">
+              <input type="hidden" id="location_confirmed" name="location_confirmed" value="<?= (!empty($_POST['location_confirmed']) && $_POST['location_confirmed'] === '1') ? '1' : '0' ?>">
 
               <div class="info-box" style="justify-content:space-between;">
                 <span style="display:inline-flex;align-items:center;gap:8px;">
@@ -624,6 +628,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
               <div id="momoComingSoonNotice" class="info-box orange" style="display:none;margin-bottom:14px;">
                 <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
                 <span><strong>Mobile Money is coming soon!</strong> For now, please use <strong>WhatsApp</strong> to place your order and pay through our agent.</span>
+              </div>
+
+              <div id="gpsRequiredError" class="error-box" style="display:none;margin-bottom:12px;">
+                Please tap <strong>"Tap to Detect My Location (GPS)"</strong> above before placing your order.
               </div>
 
               <button type="submit" id="placeOrderBtn" class="btn" style="width:100%;font-size:15px;" data-default-label="Place Order · K<?= number_format((float) $cart['grand_total'], 2) ?>">
@@ -905,10 +913,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       note.style.fontWeight = tone === 'muted' ? '500' : '600';
     }
 
+    function markLocationConfirmed() {
+      const locFlag = document.getElementById('location_confirmed');
+      if (locFlag) locFlag.value = '1';
+      const errBox = document.getElementById('gpsRequiredError');
+      if (errBox) errBox.style.display = 'none';
+    }
+
     function setManualStopVisible(visible) {
       const wrap = document.getElementById('manualStopWrap');
       if (wrap) wrap.style.display = visible ? 'block' : 'none';
       if (visible) {
+        markLocationConfirmed();
         const locCard = document.getElementById('gpsLocationCard');
         if (locCard) locCard.style.display = 'none';
       }
@@ -949,6 +965,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
         const lng = pos.coords.longitude;
         document.getElementById('traveler_lat').value = lat.toFixed(6);
         document.getElementById('traveler_lng').value = lng.toFixed(6);
+        markLocationConfirmed();
         setManualStopVisible(false);
         setGpsButtonState('active', 'Live GPS Active (Tap to Refresh)');
         setGpsStatus('Tracking your live GPS location.', 'green');
@@ -1051,6 +1068,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($cart['items'])) {
       } catch (e) {}
       window.location.reload();
     }
+
+    document.getElementById('checkoutForm')?.addEventListener('submit', (e) => {
+      const lat = document.getElementById('traveler_lat')?.value || '';
+      const lng = document.getElementById('traveler_lng')?.value || '';
+      const confirmed = document.getElementById('location_confirmed')?.value === '1';
+      if ((!lat || !lng) && !confirmed) {
+        e.preventDefault();
+        const errBox = document.getElementById('gpsRequiredError');
+        if (errBox) errBox.style.display = 'block';
+        setGpsStatus('Location required: please tap "Tap to Detect My Location (GPS)" before placing your order.', 'warn');
+        const gpsBtn = document.getElementById('gpsBtn');
+        if (gpsBtn) {
+          gpsBtn.style.borderColor = '#DC2626';
+          gpsBtn.style.background = '#FEF2F2';
+          gpsBtn.style.color = '#B91C1C';
+          gpsBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+    });
 
     refreshEta();
   </script>
