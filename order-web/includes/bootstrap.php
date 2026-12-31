@@ -348,6 +348,7 @@ function build_whatsapp_order_message(array $order, array $items): string {
         $lines[] = 'Plastic Bags (' . (int) ($order['bag_count'] ?? 1) . '): K' . number_format((float) $order['bag_fee'], 2);
     }
     $lines[] = '*Grand Total: K' . number_format((float) $order['total_amount'], 2) . '*';
+    $lines[] = '*Airtel Money Payment Number:* ' . (defined('AIRTEL_PAYMENT_NUMBER') ? AIRTEL_PAYMENT_NUMBER : '+260 571432889');
     if (!empty($order['special_instructions'])) {
         $lines[] = 'Notes: ' . $order['special_instructions'];
     }

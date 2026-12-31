@@ -70,6 +70,7 @@ define(
 // or Mobile Money payments to this number, then admin approves via code/link.
 define('WHATSAPP_ORDER_NUMBER', getenv('WHATSAPP_ORDER_NUMBER') ?: '+260761540501');
 define('ADMIN_MOMO_NUMBER', getenv('ADMIN_MOMO_NUMBER') ?: '+260761540501');
+define('AIRTEL_PAYMENT_NUMBER', getenv('AIRTEL_PAYMENT_NUMBER') ?: '+260 571432889');
 
 $reqHost = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? ($_SERVER['HTTP_HOST'] ?? '');
 $isLocalHost = $reqHost !== '' && (str_starts_with($reqHost, 'localhost') || str_starts_with($reqHost, '127.0.0.1'));
