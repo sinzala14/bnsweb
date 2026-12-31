@@ -126,23 +126,19 @@ $isApproved = ($lead['status'] !== 'placed' && $lead['payment_status'] === 'held
             Final Step: Send Your Order on WhatsApp
           </div>
           <p style="margin:0;font-size:13.5px;line-height:1.45;color:#7C2D12;">
-            Please click <strong>Send Order on WhatsApp</strong> below to finish your order and get in touch with our BusNstay agent for payment and confirmation.
+            Please click <strong>Send Order on WhatsApp</strong> below to finish your order. After clicking to WhatsApp, our BusNstay agent will guide you on the <strong>payment number</strong> and confirm your order.
           </p>
         </div>
       <?php endif; ?>
 
-      <?php if (($order['payment_channel'] ?? '') !== 'whatsapp'): ?>
-        <div class="info-box orange">
-          <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></svg>
-          <span>Send <strong>K<?= number_format((float) $order['total_amount'], 2) ?></strong> to <strong><?= h(ADMIN_MOMO_NUMBER) ?></strong> (Ref: <strong><?= h($orderRef) ?></strong>), then tap WhatsApp below.</span>
-        </div>
-      <?php endif; ?>
-
       <div style="display:grid;gap:10px;margin:12px 0 18px;">
-        <a href="<?= h($waUrl) ?>" target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%;font-size:15.5px;padding:14px 16px;box-shadow:0 8px 20px rgba(22,163,74,0.28);">
+        <a href="<?= h($waUrl) ?>" target="_blank" rel="noopener" class="btn btn-whatsapp" onclick="const n=document.getElementById('waSentNote');if(n)n.style.display='block';" style="width:100%;font-size:15.5px;padding:14px 16px;box-shadow:0 8px 20px rgba(22,163,74,0.28);">
           <svg class="ico" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20l1.2-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
           Send Order on WhatsApp (<?= h(WHATSAPP_ORDER_NUMBER) ?>)
         </a>
+        <div id="waSentNote" style="display:none;background:#ECFDF5;border:1px solid #10B981;color:#065F46;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;text-align:center;">
+          WhatsApp opened — our agent will guide you on the payment number to complete your order.
+        </div>
         <a href="track.php?order_id=<?= h($order['id']) ?>" class="btn btn-blue" style="width:100%;">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           Track Order
