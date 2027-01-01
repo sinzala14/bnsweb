@@ -47,6 +47,10 @@ function order_db(): PDO {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
     $pdo->exec("SET timezone = 'Africa/Lusaka'");
+    try {
+        $pdo->exec('ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS logo_url TEXT');
+    } catch (Throwable $e) {
+    }
     return $pdo;
 }
 

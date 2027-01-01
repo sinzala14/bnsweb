@@ -189,6 +189,78 @@ function google_maps_reverse_geocode(float $lat, float $lng): string {
 }
 
 /**
+ * Forward-geocodes a Zambian town/stop name into ['lat' => float, 'lng' => float].
+ * Priority:
+ *   1. Built-in Livingstone <-> Kafue <-> Lusaka corridor places (instant)
+ *   2. Google Maps Geocoding API (when GOOGLE_MAPS_API_KEY is configured)
+ *   3. OpenStreetMap Nominatim search (free fallback)
+ */
+function geocode_place_in_zambia(string $placeName): ?array {
+    $clean = trim($placeName);
+    if ($clean === '') {
+        return null;
+    }
+
+    // 1. Instant lookup in known corridor places
+    $lower = strtolower($clean);
+    foreach (corridor_known_places() as $p) {
+        if (strtolower($p['name']) === $lower) {
+            return ['lat' => (float) $p['lat'], 'lng' => (float) $p['lng']];
+        }
+    }
+
+    // 2. Google Maps Geocoding API
+    $apiKey = defined('GOOGLE_MAPS_API_KEY') ? GOOGLE_MAPS_API_KEY : (getenv('GOOGLE_MAPS_API_KEY') ?: '');
+    if ($apiKey !== '' && !str_starts_with($apiKey, 'YOUR_')) {
+        $url = 'https://maps.googleapis.com/maps/api/geocode/json?' . http_build_query([
+            'address'    => $clean . ', Zambia',
+            'components' => 'country:ZM',
+            'key'        => $apiKey,
+        ]);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 6,
+        ]);
+        $resp = curl_exec($ch);
+        $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($http >= 200 && $http < 300 && $resp) {
+            $data = json_decode((string) $resp, true);
+            $loc = $data['results'][0]['geometry']['location'] ?? null;
+            if ($loc && isset($loc['lat'], $loc['lng'])) {
+                return ['lat' => (float) $loc['lat'], 'lng' => (float) $loc['lng']];
+            }
+        }
+    }
+
+    // 3. OpenStreetMap Nominatim search
+    $nomUrl = 'https://nominatim.openstreetmap.org/search?' . http_build_query([
+        'q'            => $clean . ', Zambia',
+        'format'       => 'json',
+        'limit'        => 1,
+        'countrycodes' => 'zm',
+    ]);
+    $ch = curl_init($nomUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 6,
+        CURLOPT_USERAGENT      => 'BusNstay/1.0 (https://boigrify.store)',
+    ]);
+    $nomResp = curl_exec($ch);
+    $nomHttp = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($nomHttp >= 200 && $nomHttp < 300 && $nomResp) {
+        $rows = json_decode((string) $nomResp, true);
+        if (is_array($rows) && !empty($rows[0]['lat']) && !empty($rows[0]['lon'])) {
+            return ['lat' => (float) $rows[0]['lat'], 'lng' => (float) $rows[0]['lon']];
+        }
+    }
+
+    return null;
+}
+
+/**
  * Haversine distance in km between two GPS coordinates.
  */
 function haversine_km(float $lat1, float $lng1, float $lat2, float $lng2): float {

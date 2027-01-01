@@ -6,13 +6,20 @@ require_once __DIR__ . '/../backend/includes/menu_options.php';
 admin_require_login();
 $pdo = admin_db();
 ensure_menu_options_schema($pdo);
-
-$storefrontDir = realpath(__DIR__ . '/..') . '/uploads/storefront';
-if (!is_dir($storefrontDir)) {
-    mkdir($storefrontDir, 0755, true);
+try {
+    $pdo->exec('ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS logo_url TEXT');
+} catch (Throwable $e) {
+    error_log('[VENDORS LOGO_URL SCHEMA] ' . $e->getMessage());
 }
 
-function handle_storefront_upload(string $fieldName, string $storefrontDir, ?string &$errorOut): ?string {
+$uploadsRoot   = realpath(__DIR__ . '/..') . '/uploads';
+$storefrontDir = $uploadsRoot . '/storefront';
+$menuFallbackDir = $uploadsRoot . '/menu';
+if (!is_dir($storefrontDir)) {
+    @mkdir($storefrontDir, 0755, true);
+}
+
+function handle_storefront_upload(string $fieldName, string $storefrontDir, ?string &$errorOut, string $fallbackDir = ''): ?string {
     $errorOut = null;
     if (empty($_FILES[$fieldName]['name'])) {
         return null;
@@ -31,10 +38,18 @@ function handle_storefront_upload(string $fieldName, string $storefrontDir, ?str
         return null;
     }
     $filename = bin2hex(random_bytes(8)) . '.' . $ext;
-    if (move_uploaded_file($_FILES[$fieldName]['tmp_name'], "$storefrontDir/$filename")) {
+    if (is_dir($storefrontDir) && is_writable($storefrontDir) && @move_uploaded_file($_FILES[$fieldName]['tmp_name'], "$storefrontDir/$filename")) {
         return '/uploads/storefront/' . $filename;
     }
-    $errorOut = 'Storefront photo upload failed unexpectedly.';
+    if ($fallbackDir !== '') {
+        if (!is_dir($fallbackDir)) {
+            @mkdir($fallbackDir, 0755, true);
+        }
+        if (is_dir($fallbackDir) && is_writable($fallbackDir) && @move_uploaded_file($_FILES[$fieldName]['tmp_name'], "$fallbackDir/$filename")) {
+            return '/uploads/menu/' . $filename;
+        }
+    }
+    $errorOut = 'Storefront photo upload failed — server uploads folder is not writable.';
     return null;
 }
 
@@ -131,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $logoError = null;
-            $logoUrl = handle_storefront_upload('storefront_image', $storefrontDir, $logoError);
+            $logoUrl = handle_storefront_upload('storefront_image', $storefrontDir, $logoError, $menuFallbackDir);
             $copyFromId = trim($_POST['copy_menu_from'] ?? '');
             if ($logoUrl === null && $copyFromId !== '') {
                 $srcLogoStmt = $pdo->prepare('SELECT logo_url FROM restaurants WHERE id = ?');
@@ -210,44 +225,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $messageIsError = !$sent['ok'];
         }
     } elseif ($form === 'update_vendor') {
-        $restId = $_POST['restaurant_id'] ?? '';
-        $logoError = null;
-        $newLogoUrl = handle_storefront_upload('storefront_image', $storefrontDir, $logoError);
-        if ($newLogoUrl !== null) {
+        try {
+            $restId = $_POST['restaurant_id'] ?? '';
+            $logoError = null;
+            $newLogoUrl = handle_storefront_upload('storefront_image', $storefrontDir, $logoError, $menuFallbackDir);
+            if ($newLogoUrl !== null) {
+                $oldLogo = $pdo->prepare('SELECT logo_url FROM restaurants WHERE id = ?');
+                $oldLogo->execute([$restId]);
+                delete_storefront_file($oldLogo->fetchColumn() ?: null, $storefrontDir);
+
+                $pdo->prepare('UPDATE restaurants SET name = ?, description = ?, stop_id = ?, avg_prep_minutes = ?, station_location = ?, logo_url = ? WHERE id = ?')
+                    ->execute([
+                        trim($_POST['name']),
+                        trim($_POST['description'] ?? '') ?: null,
+                        $_POST['stop_id'],
+                        (int) ($_POST['avg_prep_minutes'] ?: 15),
+                        (int) ($_POST['station_location'] ?? 1),
+                        $newLogoUrl,
+                        $restId,
+                    ]);
+            } else {
+                $pdo->prepare('UPDATE restaurants SET name = ?, description = ?, stop_id = ?, avg_prep_minutes = ?, station_location = ? WHERE id = ?')
+                    ->execute([
+                        trim($_POST['name']),
+                        trim($_POST['description'] ?? '') ?: null,
+                        $_POST['stop_id'],
+                        (int) ($_POST['avg_prep_minutes'] ?: 15),
+                        (int) ($_POST['station_location'] ?? 1),
+                        $restId,
+                    ]);
+            }
+            $message = $logoError ? ('Storefront updated (photo skipped: ' . $logoError . ')') : 'Storefront updated.';
+            $messageIsError = (bool) $logoError;
+        } catch (Throwable $e) {
+            $message = 'Error updating storefront: ' . $e->getMessage();
+            $messageIsError = true;
+        }
+    } elseif ($form === 'delete_storefront_photo') {
+        try {
+            $restId = $_POST['restaurant_id'] ?? '';
             $oldLogo = $pdo->prepare('SELECT logo_url FROM restaurants WHERE id = ?');
             $oldLogo->execute([$restId]);
             delete_storefront_file($oldLogo->fetchColumn() ?: null, $storefrontDir);
-
-            $pdo->prepare('UPDATE restaurants SET name = ?, description = ?, stop_id = ?, avg_prep_minutes = ?, station_location = ?, logo_url = ? WHERE id = ?')
-                ->execute([
-                    trim($_POST['name']),
-                    trim($_POST['description'] ?? '') ?: null,
-                    $_POST['stop_id'],
-                    (int) ($_POST['avg_prep_minutes'] ?: 15),
-                    (int) ($_POST['station_location'] ?? 1),
-                    $newLogoUrl,
-                    $restId,
-                ]);
-        } else {
-            $pdo->prepare('UPDATE restaurants SET name = ?, description = ?, stop_id = ?, avg_prep_minutes = ?, station_location = ? WHERE id = ?')
-                ->execute([
-                    trim($_POST['name']),
-                    trim($_POST['description'] ?? '') ?: null,
-                    $_POST['stop_id'],
-                    (int) ($_POST['avg_prep_minutes'] ?: 15),
-                    (int) ($_POST['station_location'] ?? 1),
-                    $restId,
-                ]);
+            $pdo->prepare('UPDATE restaurants SET logo_url = NULL WHERE id = ?')->execute([$restId]);
+            $message = 'Storefront photo deleted.';
+        } catch (Throwable $e) {
+            $message = 'Error removing photo: ' . $e->getMessage();
+            $messageIsError = true;
         }
-        $message = $logoError ? ('Restaurant updated (photo skipped: ' . $logoError . ')') : 'Storefront updated.';
-        $messageIsError = (bool) $logoError;
-    } elseif ($form === 'delete_storefront_photo') {
-        $restId = $_POST['restaurant_id'] ?? '';
-        $oldLogo = $pdo->prepare('SELECT logo_url FROM restaurants WHERE id = ?');
-        $oldLogo->execute([$restId]);
-        delete_storefront_file($oldLogo->fetchColumn() ?: null, $storefrontDir);
-        $pdo->prepare('UPDATE restaurants SET logo_url = NULL WHERE id = ?')->execute([$restId]);
-        $message = 'Storefront photo deleted.';
     } elseif ($form === 'toggle_open') {
         $pdo->prepare('UPDATE restaurants SET is_open = NOT is_open WHERE id = ?')
             ->execute([$_POST['restaurant_id']]);
